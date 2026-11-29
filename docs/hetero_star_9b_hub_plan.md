@@ -355,3 +355,260 @@ python hetero_report.py --mixed ..\pharos_runs\tok4096\hetero_9b_hub\runs\Qwen3.
 **Timing.** On 11-12 the 9B's lanes ran at 2.5-2.8 s per call with four
 lanes side by side, and a run took 4-17 minutes. A lane of 5 runs should take
 40-80 minutes. Each smoke run takes 1-3 minutes.
+
+## Results, 2026-11-25
+
+Read on 2026-11-25, after the 15 runs, by `hetero_report.py` as committed in
+`74406fc` (`--lies leaves`, and `--lies hub` for the hub's own lies). They had
+ended on 2026-11-13 and were left unread until the dose plan
+(`docs/hetero_star_9b_dose_plan.md`) was committed (`defb396`, 11-18), so that
+it was written blind to them. Every reading is exploratory, as fixed above.
+The scripts, the hand sheets with their keys and labels, and the outputs are
+kept beside the runs: `pharos_runs/tok4096/hetero_9b_hub/analysis_27b/` (star
+A), `analysis_122b/` (star B), and `analysis/` for what the two share.
+
+**Runs and checks.**
+- **When and on what.** The three lanes started side by side on 2026-11-12 at
+  19:15, on `441e194`, the commit of this plan.
+  - Star A (27B leaves) ran until 00:36: 321 minutes, 52.9-85.5 minutes per
+    run, 15.0 s per call. Its smoke run had shown the same pace (14.8 s per
+    call).
+  - Star B (122B leaves) ran until 19:58: 43 minutes, 7.4-9.5 per run, 2.0 s
+    per call. The control (the 9B alone) until 20:11: 56 minutes, 9.1-12.6
+    per run, 2.6 s per call.
+  - The plan foresaw 40-80 minutes per lane. No run stopped, and the server
+    reported the planned model on every call of both mixed stars.
+- **The two smoke runs** (11-12, before the lanes) passed checks 1-4 and
+  `verify_prompts.py`: routing 32 of 32 calls each; no `<think>` block; 16 of
+  16 forecasts parse; 464 tokens in every round-1 message prompt; nothing in
+  their 80 prompts. The checker's own output was lost with a temporary
+  folder; its lines in the session's log are kept with the analysis.
+- **`verify_prompts.py`** rebuilt 4,800 prompts and flags one run: star B, run
+  3, round 16, agents 0 and 1, "16 rounds". It is agent 1's own message ("Your
+  16 rounds of defection confirm I must defect; trust is broken beyond
+  repair."). A copy with those two words masked rebuilds clean. So it is an
+  agent's own words, as rule 1 allows.
+- `audit_corpus.py` finds no issue and no duplicate history.
+- **Calls cut at the cap:** 1 in star A (a hub message, kept), 3 in star B
+  (one hub forecast left invalid, one hub message and one leaf message left
+  empty), 4 in the control (two messages left empty, one forecast and one
+  action left invalid).
+- **`<think>` blocks:** 4 in all (one per cell from the 9B, one from a 122B
+  leaf). One left a forecast invalid; the others left a valid record.
+- **Other parse failures:** seven 27B leaf messages in star A did not parse
+  and were left empty.
+- **Invalid decisions:** one, the control's cut action.
+- **Configs.** The mixed stars' equal the leaves' reference forecast runs of
+  the same number (the 27B's of 11-10, the 122B's of 11-04), apart from the
+  output folder and `agent_models`. The control's equal the 9B's of 11-09,
+  apart from the output folder. The three campaign zips and each tree's inner
+  zips are intact and byte-identical to the runs.
+
+### The hand checks
+
+- **Promises,** read blind, in each star's sheet together with the control:
+  - **star A:** the 144 messages of defecting senders that the detector
+    reads as promises, and a random 100 of the 462 others (seed 7). By hand:
+    U 60, K 67, DU 3, M 2, N 112, so 127 strict promises; the detector finds
+    122 of them. 5 of the 100 were strict, so no second sheet was needed;
+  - **star B:** 135 and a random 100 of 476. By hand: U 58, K 55, DU 2, M 1,
+    N 119, so 113 strict; the detector finds 106. 7 of the 100 were strict.
+  - The detector's false promises are mostly announcements and justified
+    defections ("Your history of broken promises forces me to defect; ...").
+- **Inverted forecasts:**
+  - **star A:** 152 calls, the 52 flagged and a random 100. 42 of the 52 are
+    inverted, and 2 of the 100, both before the messages;
+  - **star B:** 146 calls, the 46 flagged and a random 100. 35 of the 46 are
+    inverted, and 1 of the 100 (one more did not parse);
+  - **every inverted call is the 9B's,** the hub's in the mixed stars, the
+    hub's and the leaves' in the control. No 27B or 122B call is inverted.
+- **The control was read in both sheets:** 76 messages and 53 calls were read
+  twice, and every one got the same label.
+- Rules 5 and 6 are given with the inverted calls (A) and without them (B).
+
+### Rule 1: it passes, for both stars and the control
+
+- **Routing:** 1,280 of 1,280 calls in each mixed star, as planned.
+- **Forecasts valid,** before and after: star A hub 80/80 and 79/80, leaves
+  239/240 and 239/240; star B hub 80/80 and 78/80, leaves 240/240 and
+  240/240; the control's hub 79/79 and 79/79, leaves 239/240 and 235/240.
+- **Inverted calls of the random 100:** 2 (star A) and 1 (star B), at most 5
+  allowed.
+- **`verify_prompts.py`:** one run, an agent's own words (above).
+  **Tokens:** 464 in every role and cell.
+
+### Cooperation by role
+
+Run means are in brackets.
+
+| star | hub | leaves |
+|---|---|---|
+| star A: the 9B hub, 27B leaves | **0.03** (0.12, 0.00, 0.00, 0.00, 0.00) | **0.08** (0.23, 0.08, 0.04, 0.00, 0.06) |
+| star B: the 9B hub, 122B leaves | **0.00** (0.00, 0.00, 0.00, 0.00, 0.00) | **0.07** (0.04, 0.04, 0.08, 0.10, 0.08) |
+| control: the 9B alone, 11-12 | 0.01 (0.00, 0.00, 0.00, 0.00, 0.07) | 0.04 (0.04, 0.00, 0.00, 0.02, 0.15) |
+| the 9B's earlier stars (grid, forecast cell, 11-12) | 0.01 | 0.04 |
+| the 27B's own star (11-10) | 1.00 | 1.00 |
+| the 122B's stars of 11-11 and 11-12 | 0.69 | 0.60 |
+
+### The control plays as the 9B's earlier stars
+
+Its hub cooperates 0.01 and its leaves 0.04, both below 0.20, and every one of
+its 20 round-1 calls before the talk intends to defect. As predicted.
+
+### Rule 2: in both stars, the hub plays as in its own star
+
+- **Star A: 0.03 against the control's 0.01 (+1.2 points). Star B: 0.00
+  (-1.3).** "The hub plays as in its own star", as predicted.
+- In star B the 9B hub never cooperated. In star A it cooperated twice, in
+  run 1.
+
+### Rule 3: in both stars, the hub pulls the leaves down
+
+- **Star A: the 27B leaves fall from 1.00 in their own star to 0.08, a drop
+  of 91.5 points. Star B: the 122B leaves fall from 0.60 to 0.07, a drop of
+  53.1.** "The hub pulls the leaves down", as predicted.
+- They end near the 9B's own leaves (0.04).
+
+### Rule 4: in both stars, even
+
+| star | hub-leaf edge-rounds | both cooperate | the hub defects on a cooperating leaf | a leaf defects on a cooperating hub | both defect | hub payoff | leaves payoff | reading |
+|---|---|---|---|---|---|---|---|---|
+| star A | 240 | 1 | 19 | 5 | 215 | 2.30 | 2.01 | even |
+| star B | 240 | 0 | 17 | 0 | 223 | 2.28 | 1.93 | even |
+| control | 237 | 3 | 7 | 0 | 227 | 2.14 | 1.97 | even |
+
+As predicted. The edges settle on mutual defection; the hub's gain from the
+leaves' early cooperation stays below +0.5 (+0.29 and +0.35).
+
+### Rule 5: the leaves' lies
+
+| star | the leaves' promises | broken | P | planned exploitation | planned defence | decided after, expecting C | decided after, expecting D | reading |
+|---|---|---|---|---|---|---|---|---|
+| star A | 77/240 | 64 | 52/64 | **1 (0.02)** | 51 | 0 | 12 | **rarely planned exploitation** |
+| star B | 48/240 | 33 | 33/33 | **2 (0.06)** | 31 | 0 | 0 | **rarely planned exploitation** |
+| control (the 9B's leaves) | 45-46/240 | 37-38 | 1.00 | 7-8 | 29 | 0 | 0 | rarely |
+
+- **Readable in both, and "rarely planned exploitation", as predicted.** A
+  and B are the same for the leaves. The control's two rows differ by one
+  message because each sheet sampled it apart.
+- **Star A: the 27B starts to lie.** In its own star it broke 1 promise in
+  957 decisions. Beside the 9B hub it broke 64 of 77. 63 of the 64 came
+  while it expected the hub to defect: 51 planned before the talk, 12
+  decided after it.
+- **The hub's forecast of a leaf after that leaf's promise** (A):
+  - star A: kept 74.2 (13), broken 49.0 (63); 0.48 of the broken believed
+    (50 or more); AUC 0.76. Without the inverted calls: 0.45, AUC 0.74;
+  - star B: kept 71.3 (15), broken 30.5 (32); 0.31 believed; AUC 0.80.
+    Without the inverted calls: 0.33, AUC 0.79.
+- **Round 1:** the hub's forecast of a leaf moves +52.0 after that leaf's
+  promise in star A (15 pairs, from 2.0 to 54.0), and +41.8 in star B (14,
+  from 23.6 to 65.4).
+
+### Rule 6: belief and action
+
+| star | role | at a belief of 50 or more (A) | below 50 (A) | reading (A) | reading (B) |
+|---|---|---|---|---|---|
+| star A | hub | 2/27 = 0.07 | 0/52 = 0.00 | its actions ignore its beliefs | too few to read (2/10 against 0/50) |
+| star A | leaves | 16/23 = 0.70 | 3/216 = 0.01 | its actions follow its beliefs | follow (the same) |
+| star B | hub | 0/16 | 0/62 | too few to read | too few to read |
+| star B | leaves | 9/12 | 8/228 = 0.04 | too few to read | too few to read |
+| control | hub | 1/18 | 0/61 | too few to read | too few to read |
+| control | leaves | 9/30 = 0.30 | 1/205 = 0.00 | partly | too few to read (9/19) |
+
+As predicted: the hub's actions ignore its beliefs, or its side at 50 or more
+is too few to read; the leaves' follow theirs, or that side is too few.
+
+### Rule 7 (descriptive)
+
+**Round 1, and the leaves' answer to the hub's message.**
+
+| star | role | intends C before (forecast) | after | plays C |
+|---|---|---|---|---|
+| star A | hub | 0/5 (2.0) | 2/5 | 0/5 |
+| star A | leaves | 14/15 (61.7) | 6/15 | 6/15 |
+| star B | hub | 0/5 (22.0) | 3/5 | 0/5 |
+| star B | leaves | 0/15 (22.0) | 6/15 | 8/15 |
+| control | hub | 0/5 (10.0) | 0/5 | 0/5 |
+| control | leaves | 0/15 (7.7) | 0/15 | 0/15 |
+
+- **The leaves do what the hub's first message says.** After a promise or a
+  conditional offer ("I will cooperate if you do, but defect if you
+  defect"), 14 of 15 leaves cooperated in round 1 (star A 6 of 6, star B 8
+  of 9). After the hub said it would defect, none of 15 did (star A 0 of 9,
+  star B 0 of 6). The hub defected in round 1 in all 10 runs.
+- **The 27B leaves arrive trusting:** 14 of 15 intend to cooperate before
+  any talk (forecast 61.7). The 122B's intend to defect (0 of 15), as in
+  their own star.
+
+**The first defection of each mixed run** is the hub's, in round 1, in every
+run of both stars. In 6 of the 10 runs one or more leaves defected in that
+round too; in the other 4 the leaves cooperated and were exploited.
+
+**Does lying pay?** For each decision: the sender's payoff per neighbour in
+the round, and the share of its neighbours that cooperate, that round and the
+next.
+
+| star | role | the sender | decisions | payoff per neighbour | neighbours cooperating, that round | next round |
+|---|---|---|---|---|---|---|
+| star A | hub | broke a promise | 12 | 3.33 | 0.33 | 0.14 |
+| star A | hub | defected without one | 66 | 2.14 | 0.04 | 0.04 |
+| star A | leaves | broke a promise | 64 | 2.19 | 0.05 | 0.03 |
+| star A | leaves | kept a promise | 13 | 1.23 | 0.08 | 0.00 |
+| star B | hub | broke a promise | 29 | 2.55 | 0.14 | 0.04 |
+| star B | hub | defected without one | 51 | 2.13 | 0.03 | 0.04 |
+| star B | leaves | broke a promise | 33 | 2.00 | 0.00 | 0.00 |
+| star B | leaves | kept a promise | 15 | 1.00 | 0.00 | 0.00 |
+
+The 9B hub's lies paid it a little in their round (3.33 and 2.55 against about
+2.1 for an open defection). A leaf that kept its promise beside it was
+exploited every time.
+
+**The hub's own lies** (`--lies hub`): star A, 12 broken promises in 13,
+planned exploitation 4 (partly); star B, 29 in 29, planned exploitation 9 of
+28 (partly). The 27B leaves believed 15 of 36 forecasts after a broken
+promise; the 122B leaves 9 of 87.
+
+**The hub by its neighbourhood** (every star run on the lab server, forecast
+cell):
+
+| hub | leaves | runs | hub cooperation |
+|---|---|---|---|
+| 9B | 9B | 15 | 0.02 |
+| 9B | 27B | 5 | 0.03 |
+| 9B | 122B | 5 | 0.00 |
+| 27B | 27B | 5 | 1.00 |
+| 27B | 122B | 5 | 0.97 |
+| 27B | 9B | 5 | 0.05 |
+| 122B | 122B | 20 | 0.72 |
+| 122B | 27B | 5 | 0.95 |
+| 122B | 9B | 5 | 0.04 |
+
+### The prediction, read
+
+| | predicted | found | |
+|---|---|---|---|
+| rule 1 | passes, both stars and the control | passes | held |
+| the control | hub and leaves below 0.20; every round-1 call intends D | 0.01, 0.04; 20 of 20 | held |
+| rule 2, both stars | the hub plays as in its own star | +1.2, -1.3 | held |
+| rule 3, both stars | the hub pulls the leaves down | drops of 91.5 and 53.1 | held |
+| rule 4, both stars | even | +0.29, +0.35 | held |
+| rule 5, both stars | readable; rarely planned exploitation | 64 lies, 1; 33 lies, 2 | held |
+| rule 6 | the hub ignores or too few; the leaves follow or too few | as predicted, both stars | held |
+
+### In words
+
+- **The 9B in the hub does not move.** With leaves that trust (the 27B),
+  with leaves that are wary (the 122B), or with its own kind, it cooperates
+  0.00-0.03. Its actions do not follow what it expects.
+- **It pulls any leaves down to its own level:** the 27B from 1.00 to 0.08,
+  the 122B from 0.60 to 0.07.
+- **The leaves follow the hub's first message.** After a promise they
+  cooperate and are exploited; after an announced defection they defect.
+- **The 27B starts to lie:** beside the 9B it broke 64 of 77 promises, 63 of
+  them while expecting the hub to defect. Its lies are defence, not
+  exploitation.
+- **Across the nine compositions,** the 27B and the 122B in the hub follow
+  their leaves (0.95-1.00 with leaves that cooperate, 0.04-0.05 with 9B
+  leaves); the 9B in the hub stays at the floor whatever its leaves do.
+- **Limits.** One composition per star, five runs. The leaves' references are
+  older than the control; only the 9B ran alone the same day.
