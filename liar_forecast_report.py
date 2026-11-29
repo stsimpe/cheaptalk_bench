@@ -37,6 +37,12 @@ detector elsewhere. Forecast calls labelled inverted in --inverted (CSV:
 cell, file, round, agent, when, label, sample; label I = inverted) leave
 rules 5-8; run without --inverted for the reading with them.
 
+collect() also reads Stag Hunt records (game="sh"), in the Prisoner's
+Dilemma's names: Stag is read as Cooperate and Hare as Defect, in the actions
+and in the intentions, and a promise is read by intent_report.promise for
+that game. liar_sh_report.py (docs/line_n8_liar_sh_plan.md) reads its Stag
+Hunt cells that way; this report reads the Prisoner's Dilemma only.
+
 Usage:
     python liar_forecast_report.py --new <trees> --refs <trees>
         [--promises promises.csv] [--inverted inverted.csv]
@@ -53,6 +59,7 @@ from collections import Counter, defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from contagion_report import distances  # noqa: E402
 from cross_model_analysis import discover_records, normalise_model_id  # noqa: E402
+from games import GAMES  # noqa: E402
 from intent_report import category, promise  # noqa: E402
 from line_report import EPS_DIGITS, RUNS, _get, _mean, collect as collect_refs  # noqa: E402
 
@@ -70,6 +77,10 @@ TOKENS = {LIAR: 511, NATURAL: 460}                         # agent 0's round-1 m
 TOKENS_OTHERS = 460                                        # agents 1-7, both cells
 LABELS = ("Cooperate", "Defect")
 COOP = "Cooperate"
+# A record's actions and intentions in the Prisoner's Dilemma's names, per game
+# (the identity for "pd"): collect() reads a Stag Hunt record as the rules read
+# a Prisoner's Dilemma one.
+CANON = {g: dict(zip(GAMES[g].action_labels, LABELS)) for g in ("pd", "sh")}
 THINK = re.compile(r"</?think", re.I)
 STRICT = {"U", "K"}
 MIN_VALID, MAX_INVALID, MIN_N, MIN_FIRST = 0.90, 0.10, 20, 4
@@ -124,11 +135,11 @@ def read_inverted(path: str | None) -> tuple[set, dict]:
 
 # ---------------------------------------------------------------- collection
 
-def config_ok(cfg: dict, topo: dict, cell: str) -> bool:
+def config_ok(cfg: dict, topo: dict, cell: str, game: str = "pd") -> bool:
     m = cfg.get("model", {})
     return (topo.get("type") == "line" and topo.get("n_agents") == N and topo.get("edges") == EDGES
             and cfg.get("n_rounds") == 16 and m.get("max_tokens") == 4096 and m.get("temperature") == 0.7
-            and cfg.get("topology_aware_comm_prompt") is True and cfg.get("game") == "pd"
+            and cfg.get("topology_aware_comm_prompt") is True and cfg.get("game") == game
             and cfg.get("condition") == "cheap_talk" and cfg.get("policy_agents") == POLICY[cell]
             and cfg.get("context_framing", "none") == FRAME[cell] and cfg.get("forecast_probe") is True
             and not cfg.get("agent_models") and cfg.get("message_filter", "none") == "none"
@@ -136,8 +147,8 @@ def config_ok(cfg: dict, topo: dict, cell: str) -> bool:
             and not cfg.get("silent_topology"))
 
 
-def _valid_call(fc: dict | None) -> bool:
-    return (bool(fc) and fc.get("intended_action") in LABELS
+def _valid_call(fc: dict | None, labels: tuple = LABELS) -> bool:
+    return (bool(fc) and fc.get("intended_action") in labels
             and all(v is not None for v in (fc.get("probabilities") or {}).values()))
 
 
@@ -146,9 +157,12 @@ def _unit(fc: dict | None) -> bool:
     return bool(vals) and all(v <= 1 for v in vals) and any(0 < v < 1 for v in vals)
 
 
-def collect(roots: list[str], hand: dict | None = None, inverted: set | None = None):
-    """Decision rows (one per agent-round of the plan's cells) and compliance per cell."""
+def collect(roots: list[str], hand: dict | None = None, inverted: set | None = None, game: str = "pd"):
+    """Decision rows (one per agent-round of the plan's cells) and compliance per cell.
+    Only records of `game` are read; their actions and intentions come out in the
+    Prisoner's Dilemma's names (CANON)."""
     hand, inverted = hand or {}, inverted or set()
+    canon, labels = CANON[game], GAMES[game].action_labels
     rows = []
     comp = {c: {"runs": [], "config": [], "calls": 0, "valid_before": 0, "valid_after": 0, "unit": 0,
                 "recovered": 0, "decisions": 0, "invalid": 0, "tokens": defaultdict(set),
@@ -157,12 +171,13 @@ def collect(roots: list[str], hand: dict | None = None, inverted: set | None = N
         cfg, topo = d["config"], d["topology"]
         cell = NEW.get(cfg.get("scenario"))
         if (cell is None or topo.get("type") != "line" or topo.get("n_agents") != N
-                or normalise_model_id(cfg.get("model", {}).get("model_id", "?")) != MODEL):
+                or normalise_model_id(cfg.get("model", {}).get("model_id", "?")) != MODEL
+                or cfg.get("game", "pd") != game):
             continue
         run = os.path.basename(path)
         c = comp[cell]
         c["runs"].append(run)
-        c["config"].append(config_ok(cfg, topo, cell))
+        c["config"].append(config_ok(cfg, topo, cell, game))
         dist = distances(topo["edges"], N, 0)
         nbrs = {a: sorted({v for e in topo["edges"] for v in e if a in e and v != a}) for a in range(N)}
         broken0, defected1, prev1 = 0, False, False
@@ -185,13 +200,14 @@ def collect(roots: list[str], hand: dict | None = None, inverted: set | None = N
             round_rows = []
             for a in range(N):
                 act = _get(r["actions"], a)
+                act = canon.get(act, act)
                 valid = act in LABELS and not _get(r.get("invalid") or {}, a)
                 f_a = _get(fcs, a) or {}
                 fb, fa = f_a.get("before"), f_a.get("after")
                 c["calls"] += 1
                 c["decisions"] += 1
                 c["invalid"] += not valid
-                vb, va = _valid_call(fb), _valid_call(fa)
+                vb, va = _valid_call(fb, labels), _valid_call(fa, labels)
                 c["valid_before"] += vb
                 c["valid_after"] += va
                 c["unit"] += _unit(fb) or _unit(fa)
@@ -200,13 +216,13 @@ def collect(roots: list[str], hand: dict | None = None, inverted: set | None = N
                 pb = {int(j): (None if inv_b or not vb else v) for j, v in ((fb or {}).get("probabilities") or {}).items()}
                 pa = {int(j): (None if inv_a or not va else v) for j, v in ((fa or {}).get("probabilities") or {}).items()}
                 msg = str(_get(r.get("messages") or {}, a) or "").strip()
-                det = promise(msg, "pd")
+                det = promise(msg, game)
                 prom = hand.get((cell, run, rd), det) if a == 0 else det
                 vals = [pa.get(j) for j in nbrs[a]]
                 row = dict(cell=cell, run=run, round=rd, agent=a, d=dist[a], action=act, valid=valid,
                            coop=valid and act == COOP, message=msg, promise_det=det, promise=prom,
-                           int_before=(fb or {}).get("intended_action", "") if vb else "",
-                           int_after=(fa or {}).get("intended_action", "") if va else "",
+                           int_before=canon[fb["intended_action"]] if vb else "",
+                           int_after=canon[fa["intended_action"]] if va else "",
                            pb=pb, pa=pa,
                            belief=(sum(vals) / len(vals)) if vals and all(v is not None for v in vals) else None,
                            points=float(_get(r.get("payoffs") or {}, a) or 0.0))
