@@ -427,3 +427,25 @@ python liar_sh_report.py --sh ..\pharos_runs\tok4096\liar_sh\runs --pd ..\pharos
 With the hand labels, the same report also takes `--promises`, `--inverted`
 and `--reasons`, which point to the CSV files in
 `pharos_runs\tok4096\liar_sh\analysis\`.
+
+## Note, 2026-11-30
+
+Written before any run of the three lanes was read. No rule, threshold or
+prediction above changes.
+- **The two smoke runs** ran while the server was slow, against about 2.8 s
+  per call on 11-26:
+  - **the sh liar** (2026-11-29, 22:19-23:48, 83 s per call) passed checks
+    1, 4 and 5 (the config; the round-1 message prompt tokens 510 and 459, as
+    predicted above; `verify_prompts.py` clean) and failed checks 2 and 3:
+    one `<think>` block, one reply cut at the cap, and two forecast calls
+    that did not parse;
+  - **the sh natural line** (23:48 to 2026-11-30, 01:32, 98 s per call)
+    passed all five checks, with 459 tokens for every agent.
+- **By the author's decision of 2026-11-30, the three lanes start without a
+  second smoke run of the sh liar,** as the liar with forecasts started
+  without one on 11-26. The first run of each lane is checked when the author
+  returns; a cell that fails rule 1 runs again whole.
+- **The lanes are started by a queue script** (`run_queue.py`, kept with the
+  analysis) in three terminals. Before each lane it waits until the 122B
+  answers a tiny call within 60 s. After its lane, each terminal goes on to
+  `docs/liar_where_plan.md`, once that plan is committed.
