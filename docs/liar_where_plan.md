@@ -254,3 +254,31 @@ The checks:
 python verify_prompts.py ..\pharos_runs\tok4096\liar_where\runs
 python audit_corpus.py --n-agents 8 ..\pharos_runs\tok4096\liar_where\runs
 ```
+
+## Note, 2026-12-01
+
+Written before any run of the four cells. No rule, threshold or prediction
+above changes.
+- **Phase 2 of the queue did not start.** The Stag Hunt lanes ran 22-24 hours
+  on a slow server (31-34 s per call), and when they ended (2026-12-01,
+  18:14-20:17) the queue's 15-hour limit had passed. No run of these cells
+  exists.
+- **The four cells run from a new queue,** `run_queue_where.py` (kept with
+  the analysis), with the four commands of "Reproduce" above:
+  - one lane per terminal, so that the liar and the natural cell of each
+    network run side by side;
+  - before each lane it waits until the 122B answers a tiny call within
+    60 s, and no lane starts more than 48 hours after the queue started;
+  - a lane whose tree already holds runs is left as it is.
+- **The report, `liar_where_report.py`, is committed with this note,** before
+  any run. Its tests ran offline on stub runs of the four cells, made by
+  `campaign.py`'s own commands with a stub in place of the server. On the
+  line's end of 2026-11-26 it gives the references above: P 63/69, L 73/73,
+  29 of 68 lies planned exploitation, trust 30.9 against 84.0, and 2.70
+  against 4.06 points per neighbour.
+- **What the plan left open, fixed in the report before any run:**
+  - the victims' cooperation is, per run, the share of cooperative valid
+    decisions of agents 1-7, then the mean over runs;
+  - points per neighbour are averaged per run, then over runs;
+  - a difference above +10 in rule 5, or above +0.10 in rule 6, falls in
+    none of the plan's classes and is printed as such.
