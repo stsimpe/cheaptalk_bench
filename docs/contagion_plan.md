@@ -125,3 +125,13 @@ contrast of the rules, draws on both sessions in the same proportion, so a
 difference between the sessions (a library update on Kaggle) cannot pass for
 a cell effect. Estimated at about 5.5 and 3.7 hours; measured times will
 replace the estimates.
+
+*Amended on 2026-12-03, before any run; the design, the cells, the pools and
+the rules are unchanged.* The runs move from Kaggle to ICARUS (NTUA HPC, one
+NVIDIA GH200 per model), with the corpus's local engine: transformers,
+bitsandbytes 4-bit NF4, T = 0.7 and the session-A token budgets (192 for
+Llama, 512 for Qwen2.5). ICARUS has no 8-hour cap, so each model runs runs
+1-5 of every cell in one job, with the run ids, seeds and file names of a
+single session, which the two Kaggle blocks above were built to reproduce.
+The GPU and the library versions differ from Kaggle's; every run records them
+in its `environment`. The lab-server variant prepared in October is not used.
