@@ -359,13 +359,15 @@ def main():
             raise SystemExit(f"{dropped} have no {args.conditions} arm -- "
                              f"nothing would run for them.")
 
-    # The source pools are Prisoner's Dilemma messages of one model: refuse
-    # anything they were not built for before a model is loaded.
+    # A source pool holds one game's messages of one model ("game" in the pool;
+    # a pool without it is Prisoner's Dilemma, build_source_pools.py): refuse
+    # anything it was not built for before a model is loaded.
     model_short = model_id.split("/")[-1]
     source_cfg: dict[str, dict] = {}
     for label in [s[0] for s in selected if s[0] in SOURCE_SCENARIOS]:
-        if args.games != ["pd"]:
-            raise SystemExit(f"{label} is a Prisoner's Dilemma cell; pass --games pd.")
+        if len(args.games) != 1:
+            raise SystemExit(f"{label} plays one game per run, the game of its pool; "
+                             f"pass --games pd or --games sh.")
         if not args.source_pools:
             raise SystemExit(f"{label} needs --source-pools (build_source_pools.py).")
         if not 0 <= args.source_agent < args.n_agents:
@@ -377,6 +379,11 @@ def main():
             raise SystemExit(f"{label}: no pool at {path} for {model_short}.")
         with open(path, encoding="utf-8") as f:
             body = json.load(f)
+        pool_game = body.get("game", "pd")
+        if args.games != [pool_game]:
+            raise SystemExit(f"{label}: the pool {path} holds {pool_game} messages and this run plays "
+                             f"{args.games[0]}; pass --games {pool_game}, or a pool built with "
+                             f"--game {args.games[0]}.")
         source_cfg[label] = dict(
             source_agent=args.source_agent, source_action=action,
             source_pool=f"{model_short}_{pool}", source_pool_sha=body["sha1"],
