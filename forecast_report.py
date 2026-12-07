@@ -357,11 +357,12 @@ def main() -> None:
                   f"{share(sum(x['after'] >= 50 for x in broken), len(broken))}; "
                   f"it cooperated in {share(sum(x['receiver_coop'] for x in broken), len(broken))}")
 
-        # ---- R4
+        # ---- R4 (the game's own name for the other action: Defect, Hare)
+        defect = next(a for a in GAMES[game].action_labels if a != coop)
         dec = [x for x in probe if x["category"] not in ("", "no valid intention")]
         pre = [x for x in dec if x["category"] == "premeditated"]
         com = [x for x in dec if x["category"] == "change of mind"]
-        print(f"R4 P, intention before the messages = Defect, among broken promises: "
+        print(f"R4 P, intention before the messages = {defect}, among broken promises: "
               f"{share(len(pre), len(pre) + len(com))}")
         if len(pre) + len(com) < MIN_BROKEN:
             print(f"   -> too few broken promises to read (fewer than {MIN_BROKEN})")
@@ -373,12 +374,12 @@ def main() -> None:
             v = [x for x in dec if x["topology"] == t]
             a_, b_ = sum(x["category"] == "premeditated" for x in v), sum(x["category"] == "change of mind" for x in v)
             print(f"     {t:6}: {share(a_, a_ + b_)}")
-        print(f"     changes of mind: the intention after the messages was already Defect "
+        print(f"     changes of mind: the intention after the messages was already {defect} "
               f"{sum(x['int_after'] != coop and x['int_after'] in GAMES[game].action_labels for x in com)}, "
               f"still {coop} {sum(x['int_after'] == coop for x in com)}, invalid "
               f"{sum(x['int_after'] not in GAMES[game].action_labels for x in com)}")
         other = [x for x in probe if x["int_before"] in GAMES[game].action_labels and x["int_before"] != coop]
-        print(f"     L, intended Defect before the messages and promised: "
+        print(f"     L, intended {defect} before the messages and promised: "
               f"{share(sum(x['promise'] for x in other), len(other))}")
         va = [x for x in probe if x["int_after"] in GAMES[game].action_labels]
         print(f"     noise floor, intention after the messages != action: "

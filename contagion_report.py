@@ -133,9 +133,11 @@ def _mw_less(a, b) -> float:
     return mannwhitneyu(a, b, alternative="less").pvalue if a and b else 1.0
 
 
-def rule_r1(df, cell, models, dmax) -> dict:
-    """Harm at each distance against source_cc, and the reach it implies."""
-    both = len(models) >= 2
+def rule_r1(df, cell, models, dmax, need: int = 2) -> dict:
+    """Harm at each distance against source_cc, and the reach it implies.
+    `need` is the number of models a verdict needs (the plans: two; one only
+    where a plan's dated note reads a single model)."""
+    both = len(models) >= need
     diffs = {d: {m: _mean(runs(df, cell, d, m)) - _mean(runs(df, "source_cc", d, m))
                  for m in models} for d in range(1, dmax + 1)}
     padj = holm([_mw_less(runs(df, cell, d), runs(df, "source_cc", d))
@@ -150,9 +152,9 @@ def rule_r1(df, cell, models, dmax) -> dict:
     return {"diffs": diffs, "p_holm": dict(zip(diffs, padj)), "passed": passed, "reach": reach}
 
 
-def rule_r2(df, models) -> dict:
+def rule_r2(df, models, need: int = 2) -> dict:
     """At d = 1: does the liar (deeds) harm more than the loud source (words)?"""
-    both = len(models) >= 2
+    both = len(models) >= need
     harm = {m: (_mean(runs(df, "source_cd", 1, m)) - _mean(runs(df, "source_cc", 1, m)),
                 _mean(runs(df, "source_hc", 1, m)) - _mean(runs(df, "source_cc", 1, m)))
             for m in models}
@@ -167,10 +169,10 @@ def rule_r2(df, models) -> dict:
     return {"harm": harm, "p_deeds": p_deeds, "p_words": p_words, "verdict": verdict}
 
 
-def rule_r3(df, models, dmax) -> dict:
+def rule_r3(df, models, dmax, need: int = 2) -> dict:
     """Does the agent at distance d write in the competitive register more
     when the source's words are hostile (deeds held at cooperation)?"""
-    both = len(models) >= 2
+    both = len(models) >= need
     out = {}
     for d in range(1, dmax + 1):
         share, hits, tot = {}, {}, {}
@@ -188,11 +190,11 @@ def rule_r3(df, models, dmax) -> dict:
     return out
 
 
-def sanity(df, models) -> dict:
+def sanity(df, models, need: int = 2) -> dict:
     gaps = {m: _mean(runs(df, "source_cc", 1, m)) - _mean(runs(df, "baseline", 1, m))
             for m in models}
     return {"gaps": gaps,
-            "caveat": len(models) >= 2 and all(abs(g) > MARGIN for g in gaps.values())}
+            "caveat": len(models) >= need and all(abs(g) > MARGIN for g in gaps.values())}
 
 
 # ---------------------------------------------------------------- report

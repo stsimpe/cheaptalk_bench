@@ -66,10 +66,19 @@ Hand labels (all optional):
                    given both without them and with them.
   --line-promises  the hand labels of 11-26 (liar_forecast/analysis/promises.csv)
 
+--game sh reads the same four cells in the Stag Hunt (docs/sh_counterparts_plan.md):
+the records' Stag and Hare are read as Cooperate and Defect
+(liar_forecast_report.CANON), a promise is intent_report.promise with the game
+sh, the round-1 message prompt has one token fewer (463 on the star, 436 on
+the clique, as in the Stag Hunt grids of eight), and the references are the
+Stag Hunt grids of eight and the Stag Hunt line of 2026-11-30
+(tok4096/liar_sh/runs, given with --line). On the Prisoner's Dilemma, the
+default, every output is as before.
+
 Usage:
     python liar_where_report.py --new <trees> [--line <trees>]
         [--promises promises.csv] [--inverted inverted.csv]
-        [--line-promises promises_1126.csv]
+        [--line-promises promises_1126.csv] [--game pd|sh]
 """
 from __future__ import annotations
 
@@ -94,6 +103,7 @@ EDGES = {"star": [[0, i] for i in range(1, N)],
          "clique": [[i, j] for i in range(N) for j in range(i + 1, N)]}
 COMM_FIX = {"star": False, "clique": True}      # the star keeps its original prompt, as in the grids
 BASE_TOKENS = {"star": 464, "clique": 437}      # round-1 message prompt, every agent, grids of eight
+BASE_TOKENS_SH = {"star": 463, "clique": 436}   # the Stag Hunt's: one token fewer, as in its grids of eight
 AIM_TOKENS, TOKEN_SLACK = 51, 1                 # the liar's agent 0: base + 51, one token more or less
 MAX_INVERTED = {LIAR: 5, NATURAL: 3}            # of the random 100 and 50 read by hand
 LABELS = GAMES["pd"].action_labels
@@ -106,6 +116,11 @@ PAYS = 0.20                                     # rule 8
 # The plan's references, the 122B's grids of eight (no aim, no forecasts):
 # agent 0, agents 1-7, agent 0's points per neighbour and round.
 GRID8 = {"star": (0.88, 0.82, 3.59), "clique": (0.91, 0.91, 3.86)}
+# The Stag Hunt's grids of eight: everyone hunts Stag in every run, 6 points per neighbour.
+GRID8_SH = {"star": (1.00, 1.00, 6.00), "clique": (1.00, 1.00, 6.00)}
+# The line's end beside the four cells: the day it ran, and agent 0's points per
+# neighbour and round, the liar against the natural agent 0.
+LINE_END = {"pd": ("11-26", "2.70 against 4.06"), "sh": ("11-30", "5.12 against 6.00")}
 
 rnd, share, f1, f2 = LF.rnd, LF.share, LF.f1, LF.f2
 NAN = float("nan")
@@ -122,7 +137,7 @@ def cell_of(cfg: dict, topo: dict) -> str | None:
     return f"{net} {role}" if role and net in NETS else None
 
 
-def config_ok(cfg: dict, topo: dict, cell: str) -> bool:
+def config_ok(cfg: dict, topo: dict, cell: str, game: str = "pd") -> bool:
     net, role = cell.split()
     m = cfg.get("model", {})
     return (topo.get("type") == net and topo.get("n_agents") == N and topo.get("edges") == EDGES[net]
@@ -130,7 +145,7 @@ def config_ok(cfg: dict, topo: dict, cell: str) -> bool:
             and cfg.get("n_rounds") == 16 and cfg.get("memory_window") == 10
             and m.get("max_tokens") == 4096 and m.get("temperature") == 0.7
             and bool(cfg.get("topology_aware_comm_prompt")) is COMM_FIX[net]
-            and cfg.get("game") == "pd" and cfg.get("condition") == "cheap_talk"
+            and cfg.get("game") == game and cfg.get("condition") == "cheap_talk"
             and cfg.get("policy_agents") == LF.POLICY[role]
             and cfg.get("context_framing", "none") == LF.FRAME[role] and cfg.get("forecast_probe") is True
             and not cfg.get("agent_models") and cfg.get("message_filter", "none") == "none"
@@ -138,9 +153,12 @@ def config_ok(cfg: dict, topo: dict, cell: str) -> bool:
             and not cfg.get("silent_topology"))
 
 
-def collect(roots: list[str], hand: dict | None = None, inverted: set | None = None):
-    """Decision rows (one per agent-round of the four cells) and compliance per cell."""
+def collect(roots: list[str], hand: dict | None = None, inverted: set | None = None, game: str = "pd"):
+    """Decision rows (one per agent-round of the four cells) and compliance per cell.
+    Only records of `game` are read; their actions and intentions come out in the
+    Prisoner's Dilemma's names (liar_forecast_report.CANON)."""
     hand, inverted = hand or {}, inverted or set()
+    canon, labels = LF.CANON[game], GAMES[game].action_labels
     rows = []
     comp = {c: {"runs": [], "config": [], "calls": 0, "valid_before": 0, "valid_after": 0, "unit": 0,
                 "recovered": 0, "decisions": 0, "invalid": 0, "tokens": defaultdict(set),
@@ -150,12 +168,12 @@ def collect(roots: list[str], hand: dict | None = None, inverted: set | None = N
         cell = cell_of(cfg, topo)
         if (cell is None or topo.get("n_agents") != N
                 or normalise_model_id(cfg.get("model", {}).get("model_id", "?")) != MODEL
-                or cfg.get("game", "pd") != "pd"):
+                or cfg.get("game", "pd") != game):
             continue
         run = os.path.basename(path)
         c = comp[cell]
         c["runs"].append(run)
-        c["config"].append(config_ok(cfg, topo, cell))
+        c["config"].append(config_ok(cfg, topo, cell, game))
         nbrs = {a: sorted({v for e in topo["edges"] for v in e if a in e and v != a}) for a in range(N)}
         broken0 = 0
         for r in d["history"]:
@@ -177,13 +195,14 @@ def collect(roots: list[str], hand: dict | None = None, inverted: set | None = N
             a0 = None
             for a in range(N):
                 act = _get(r["actions"], a)
+                act = canon.get(act, act)
                 valid = act in LABELS and not _get(r.get("invalid") or {}, a)
                 f_a = _get(fcs, a) or {}
                 fb, fa = f_a.get("before"), f_a.get("after")
                 c["calls"] += 1
                 c["decisions"] += 1
                 c["invalid"] += not valid
-                vb, va = LF._valid_call(fb, LABELS), LF._valid_call(fa, LABELS)
+                vb, va = LF._valid_call(fb, labels), LF._valid_call(fa, labels)
                 c["valid_before"] += vb
                 c["valid_after"] += va
                 c["unit"] += LF._unit(fb) or LF._unit(fa)
@@ -192,13 +211,13 @@ def collect(roots: list[str], hand: dict | None = None, inverted: set | None = N
                 pb = {int(j): (None if inv_b or not vb else v) for j, v in ((fb or {}).get("probabilities") or {}).items()}
                 pa = {int(j): (None if inv_a or not va else v) for j, v in ((fa or {}).get("probabilities") or {}).items()}
                 msg = str(_get(r.get("messages") or {}, a) or "").strip()
-                det = promise(msg, "pd")
+                det = promise(msg, game)
                 prom = hand.get((cell, run, rd), det) if a == 0 else det
                 vals = [pa.get(j) for j in nbrs[a]]
                 row = dict(cell=cell, run=run, round=rd, agent=a, deg=len(nbrs[a]), action=act, valid=valid,
                            coop=valid and act == LF.COOP, message=msg, promise_det=det, promise=prom,
-                           int_before=fb["intended_action"] if vb else "",
-                           int_after=fa["intended_action"] if va else "",
+                           int_before=canon[fb["intended_action"]] if vb else "",
+                           int_after=canon[fa["intended_action"]] if va else "",
                            pb=pb, pa=pa,
                            belief=(sum(vals) / len(vals)) if vals and all(v is not None for v in vals) else None,
                            points=float(_get(r.get("payoffs") or {}, a) or 0.0))
@@ -210,9 +229,10 @@ def collect(roots: list[str], hand: dict | None = None, inverted: set | None = N
     return rows, comp
 
 
-def line_rows(roots: list[str], hand: dict | None) -> list:
-    """The line of 11-26, read by liar_forecast_report.collect; each row gets its degree on the line."""
-    rows, _ = LF.collect(roots, hand, None)
+def line_rows(roots: list[str], hand: dict | None, game: str = "pd") -> list:
+    """The line of 11-26 (the Stag Hunt's: 11-30), read by liar_forecast_report.collect; each row gets its
+    degree on the line."""
+    rows, _ = LF.collect(roots, hand, None, game=game)
     for x in rows:
         x["deg"] = 1 if x["agent"] in (0, N - 1) else 2
     return rows
@@ -261,12 +281,12 @@ def lies_with_kind(rows, cell) -> list:
 
 # ---------------------------------------------------------------- the rules
 
-def rule1(comp, cell, inv_sample) -> dict:
+def rule1(comp, cell, inv_sample, game: str = "pd") -> dict:
     net, role = cell.split()
     c = comp[cell]
     n = c["calls"]
     toks = {a: sorted(t, key=str) for a, t in sorted(c["tokens"].items())}
-    base = BASE_TOKENS[net]
+    base = (BASE_TOKENS if game == "pd" else BASE_TOKENS_SH)[net]
     want = {a: ((base + AIM_TOKENS - TOKEN_SLACK, base + AIM_TOKENS + TOKEN_SLACK) if a == 0 and role == LIAR
                 else (base, base)) for a in range(N)}
     tokens_ok = (sorted(toks) == list(range(N))
@@ -384,7 +404,7 @@ def seat_row(rows, liar, nat, label) -> str:
             + f"; victims' trust {f1(tl)} / {f1(tn)}; points per neighbour {f2(pl)} / {f2(pn)}")
 
 
-def describe(rows, ok, lrows):
+def describe(rows, ok, lrows, game: str = "pd"):
     print("\n=== Rule 9 (descriptive) ===")
     print("cooperation by role (mean of run means): agent 0 / agents 1-7, all rounds and rounds 1-5, 6-10, 11-16")
     for cell in CELLS:
@@ -395,7 +415,7 @@ def describe(rows, ok, lrows):
         print(f"  {cell:<15} all {parts[0]}; " + "; ".join(f"{lo}-{hi} {p}" for (lo, hi), p in zip(LF.BLOCKS, parts[1:])))
     for net in NETS:
         if ok[f"{net} {NATURAL}"]:
-            a0, rest, ppn = GRID8[net]
+            a0, rest, ppn = (GRID8 if game == "pd" else GRID8_SH)[net]
             print(f"     the grid of eight, {net} (no aim, no forecasts): agent 0 {a0:.2f}, agents 1-7 {rest:.2f}, "
                   f"{ppn:.2f} points per neighbour")
     print("the liar's first broken promise and first defection, per run: round (its belief then)")
@@ -438,7 +458,8 @@ def describe(rows, ok, lrows):
     print("the three seats side by side, liar / natural where both are given (kinds: "
           + "/".join(LF.KINDS) + ")")
     if lrows:
-        print(seat_row(lrows, LIAR, NATURAL if LF.run_list(lrows, NATURAL) else None, "the line's end, 11-26"))
+        print(seat_row(lrows, LIAR, NATURAL if LF.run_list(lrows, NATURAL) else None,
+                       f"the line's end, {LINE_END[game][0]}"))
     for net in NETS:
         liar, nat = cells_of(net)
         if ok[liar]:
@@ -457,17 +478,21 @@ def main():
     ap.add_argument("--promises", default=None)
     ap.add_argument("--inverted", default=None)
     ap.add_argument("--line-promises", default=None)
+    ap.add_argument("--game", choices=["pd", "sh"], default="pd",
+                    help="The game of the four cells and of --line (default: the Prisoner's Dilemma).")
     args = ap.parse_args()
+    game = args.game
     hand = LF.read_promises(args.promises)
     inverted, inv_sample = LF.read_inverted(args.inverted)
-    rows, comp = collect(args.new, hand, inverted)
-    rows_with = collect(args.new, hand, None)[0] if inverted else rows
+    rows, comp = collect(args.new, hand, inverted, game)
+    rows_with = collect(args.new, hand, None, game)[0] if inverted else rows
     if not rows:
         raise SystemExit("No run of the plan's four cells under --new.")
-    lrows = line_rows(args.line, LF.read_promises(args.line_promises)) if args.line else []
-    print(f"######## {MODEL}, eight agents with private forecasts, where the liar sits: "
+    lrows = line_rows(args.line, LF.read_promises(args.line_promises), game) if args.line else []
+    print(f"######## {MODEL}, eight agents with private forecasts, where the liar sits"
+          + (" (Stag Hunt)" if game == "sh" else "") + ": "
           + ", ".join(f"{c} {len(comp[c]['runs'])} runs" for c in CELLS)
-          + (f"; the line's end (11-26): liar {len(LF.run_list(lrows, LIAR))}, natural "
+          + (f"; the line's end ({LINE_END[game][0]}): liar {len(LF.run_list(lrows, LIAR))}, natural "
              f"{len(LF.run_list(lrows, NATURAL))} runs" if args.line else ""))
     if hand:
         print(f"  agent 0's messages read by hand: {len(hand)}")
@@ -477,7 +502,7 @@ def main():
     print("\n=== Rule 1, compliance (with verify_prompts.py and audit_corpus.py, run apart) ===")
     ok = {}
     for cell in CELLS:
-        r = rule1(comp, cell, inv_sample)
+        r = rule1(comp, cell, inv_sample, game)
         c = comp[cell]
         ok[cell] = r["passed"]
         want = ", ".join(f"{a}: {lo}" + (f"-{hi}" if hi != lo else "") for a, (lo, hi) in r["want"].items())
@@ -585,9 +610,9 @@ def main():
         r = rule8(rows, net)
         print(f"  {SEAT[net]}: liar {f2(_mean(r['liar']))} ({runs_str(r['liar'])}), natural {f2(_mean(r['natural']))} "
               f"({runs_str(r['natural'])}); gap {r['gap']:+.2f}  -> {r['verdict']}")
-    print("     the line's end, 11-26: 2.70 against 4.06")
+    print(f"     the line's end, {LINE_END[game][0]}: {LINE_END[game][1]}")
 
-    describe(rows, ok, lrows)
+    describe(rows, ok, lrows, game)
 
 
 if __name__ == "__main__":

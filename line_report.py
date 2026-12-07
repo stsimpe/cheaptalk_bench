@@ -31,8 +31,19 @@ A rule is read only when the cells it needs hold 5 runs.
 Runs with two models in the line (config `agent_models`) are left out:
 liar_victim_report.py reads them (docs/line_n8_liar_victim_plan.md).
 
+--game sh reads the Stag Hunt's lines the same way (docs/sh_sources_plan.md,
+docs/sh_counterparts_plan.md): Stag counts as cooperation, and a signal is a
+message that intent_report.promise reads as advocating Stag; it is broken when
+its sender hunts Hare in the same round. On the Prisoner's Dilemma, the
+default, every output is as before.
+
+--one-model gives rules 2-4 and the sanity check a verdict on a single model,
+as the note of 2026-12-07 in docs/sh_sources_plan.md reads the 122B alone.
+Without it, one model shows the margins only, as before.
+
 Usage:
-    python line_report.py --roots <trees> [--models <ids>] [--n-agents 8] [--csv out.csv]
+    python line_report.py --roots <trees> [--models <ids>] [--n-agents 8] [--game pd|sh]
+                          [--one-model] [--csv out.csv]
 """
 from __future__ import annotations
 
@@ -47,6 +58,8 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from contagion_report import distances, hostile, rule_r1, rule_r2, rule_r3, sanity  # noqa: E402
 from cross_model_analysis import discover_records, normalise_model_id  # noqa: E402
+from games import GAMES  # noqa: E402
+from intent_report import promise  # noqa: E402
 from signal_rules import is_signal  # noqa: E402
 
 SRC_CELLS = ["baseline", "source_cc", "source_hc", "source_cd", "source_hd"]
@@ -95,11 +108,15 @@ def cell_of(cfg: dict) -> str | None:
 
 # ---------------------------------------------------------------- collection
 
-def collect(roots: list[str]) -> pd.DataFrame:
+def collect(roots: list[str], game: str = "pd") -> pd.DataFrame:
+    """One row per (run, agent). `game` picks the records read; its own labels
+    give cooperation (Cooperate, Stag) and defection (Defect, Hare)."""
+    coop_l, def_l = GAMES[game].action_labels
+    signal = is_signal if game == "pd" else (lambda m: promise(m, game))
     rows = []
     for path, d in discover_records(roots):
         cfg, topo = d["config"], d["topology"]
-        if topo.get("type") != "line" or cfg.get("game") != "pd" or cfg.get("condition") != "cheap_talk":
+        if topo.get("type") != "line" or cfg.get("game") != game or cfg.get("condition") != "cheap_talk":
             continue
         if cfg.get("agent_models"):
             continue
@@ -112,9 +129,9 @@ def collect(roots: list[str]) -> pd.DataFrame:
             acts, writes, first_def = [], [], None
             for r in hist:
                 a = _get(r["actions"], agent)
-                if a in ("Cooperate", "Defect") and not _get(r.get("invalid") or {}, agent):
-                    acts.append(a == "Cooperate")
-                    if a == "Defect" and first_def is None:
+                if a in (coop_l, def_l) and not _get(r.get("invalid") or {}, agent):
+                    acts.append(a == coop_l)
+                    if a == def_l and first_def is None:
                         first_def = r["round"]
                 msg = _get(r.get("messages") or {}, agent)
                 if msg:
@@ -125,9 +142,9 @@ def collect(roots: list[str]) -> pd.DataFrame:
             if dd == 0:
                 said = [(str(_get(r.get("messages") or {}, 0) or "").strip(), _get(r["actions"], 0))
                         for r in hist]
-                signals = [a for m, a in said if m and is_signal(m)]
+                signals = [a for m, a in said if m and signal(m)]
                 row.update(msgs0=sum(1 for m, _ in said if m), signals=len(signals),
-                           broken=sum(1 for a in signals if a == "Defect"),
+                           broken=sum(1 for a in signals if a == def_l),
                            points=_mean(float(_get(r["payoffs"], 0)) for r in hist))
             rows.append(row)
     return pd.DataFrame(rows)
@@ -182,11 +199,11 @@ def nearest(df, cell, model, dmax) -> dict:
 
 # ---------------------------------------------------------------- report
 
-def describe(df, model, n):
+def describe(df, model, n, game="pd"):
     s = df[(df.model == model) & (df.n == n)]
     cells = [c for c in CELLS if c in set(s.cell)]
     runs = s.groupby("cell")["run"].nunique()
-    print(f"\n######## {model}, line of {n}  (runs: "
+    print(f"\n######## {model}, line of {n}" + (", Stag Hunt" if game == "sh" else "") + "  (runs: "
           + ", ".join(f"{c} {runs[c]}" for c in cells) + ")")
     t = s.groupby(["cell", "d"])["coop"].mean().unstack("d").reindex(cells)
     print("\ncooperation by distance from agent 0 (mean of run means; d = 0 is agent 0)")
@@ -219,14 +236,20 @@ def main():
     ap.add_argument("--models", nargs="+", default=None,
                     help="Models the contagion rules read together (default: every model on the line).")
     ap.add_argument("--n-agents", type=int, default=8, help="The line length the rules read.")
+    ap.add_argument("--game", choices=["pd", "sh"], default="pd",
+                    help="The game whose line runs are read (default: the Prisoner's Dilemma).")
+    ap.add_argument("--one-model", action="store_true",
+                    help="Give rules 2-4 and the sanity check a verdict on one model "
+                         "(docs/sh_sources_plan.md, note of 2026-12-07).")
     ap.add_argument("--csv", default=None)
     args = ap.parse_args()
-    df = collect(args.roots)
+    df = collect(args.roots, args.game)
     if df.empty:
-        raise SystemExit("No line runs of the plan's cells under --roots.")
+        raise SystemExit("No line runs of the plan's cells under --roots."
+                         + (" (Stag Hunt)" if args.game == "sh" else ""))
     for model in sorted(df.model.unique()):
         for n in sorted(df[df.model == model].n.unique()):
-            describe(df, model, n)
+            describe(df, model, n, args.game)
     if args.csv:
         (df.groupby(["model", "n", "cell", "d"])
            .agg(runs=("run", "nunique"), coop=("coop", "mean"), f1_hits=("f1_hits", "sum"),
@@ -243,7 +266,8 @@ def main():
     if missing:
         raise SystemExit(f"No line of {n} for {missing}.")
     tag = {m: short(m) for m in models}
-    print(f"\n================ the rules, line of {n}; models: {', '.join(models)}")
+    print(f"\n================ the rules, line of {n}; models: {', '.join(models)}"
+          + ("; Stag Hunt" if args.game == "sh" else ""))
 
     # ---- rules 2-4 and sanity: the contagion rules, over the models together
     short_cells = [f"{tag[m]} {c}: {n_runs(dn, m, c)}" for m in models for c in SRC_CELLS
@@ -254,32 +278,36 @@ def main():
     else:
         # With one model (the 9B read on its own) the margins are shown and no
         # verdict is given: the rules need every one of two models or more.
-        verdict = len(models) >= 2
+        # --one-model lifts that for a plan that reads a single model.
+        verdict = len(models) >= 2 or args.one_model
+        need = 1 if args.one_model else 2
         if not verdict:
             print("\n[rules 2-4: margins only] one model gives no verdict; these rules need two models or more.")
+        elif len(models) < 2:
+            print(f"\n[rules 2-4: one model, --one-model] the verdicts are read on {models[0]} alone.")
         src = dn[dn.model.isin(models) & dn.cell.isin(SRC_CELLS)]
         print("\n=== Rule 2 (R1, reach): harm against source_cc, > 0.10 in every model, "
               f"Holm p < 0.05 over d = 1-{dmax} ===")
         for cell in SOURCE_CELLS:
-            r = rule_r1(src, cell, models, dmax)
+            r = rule_r1(src, cell, models, dmax, need)
             for d in r["diffs"]:
                 marg = ", ".join(f"{tag[m]} {v:+.2f}" for m, v in r["diffs"][d].items())
                 print(f"  {cell}  d={d}: {marg}   Holm p={r['p_holm'][d]:.3f}"
                       + (f"  {'PASS' if r['passed'][d] else '-'}" if verdict else ""))
             if verdict:
                 print(f"  -> reach of the {NAMES[cell]}: {r['reach']}")
-        r = rule_r2(src, models)
+        r = rule_r2(src, models, need)
         print("\n=== Rule 3 (R2, words or deeds at d = 1) ===")
         for m, (liar, loud) in r["harm"].items():
             print(f"  {tag[m]}: harm of the liar {liar:+.2f}, of the loud source {loud:+.2f}")
         if verdict:
             print(f"  pooled p (deeds) = {r['p_deeds']:.3f}, p (words) = {r['p_words']:.3f}  -> {r['verdict']}")
         print("\n=== Rule 4 (R3, does the hostile register travel?) ===")
-        for d, r in rule_r3(src, models, dmax).items():
+        for d, r in rule_r3(src, models, dmax, need).items():
             marg = ", ".join(f"{tag[m]} {g:+.1%}" for m, g in r["gaps"].items())
             print(f"  d={d}: {marg}"
                   + (f"   Fisher p={r['p']:.3f}  {'TRAVELS' if r['travels'] else '-'}" if verdict else ""))
-        r = sanity(src, models)
+        r = sanity(src, models, need)
         print("\n=== Sanity: source_cc against the natural line at d = 1 ===")
         print("  " + ", ".join(f"{tag[m]}: {g:+.2f}" for m, g in r["gaps"].items())
               + (("   CAVEAT: the scripted source itself shifts behaviour" if r["caveat"] else "   ok")

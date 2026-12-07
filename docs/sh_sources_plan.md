@@ -287,3 +287,49 @@ python verify_prompts.py ..\pharos_runs\tok4096\sh\line_n8\src1\runs ..\pharos_r
 python audit_corpus.py --n-agents 8 ..\pharos_runs\tok4096\sh\line_n8\src1\runs ..\pharos_runs\tok4096\sh\line_n8\src2\runs
 python audit_corpus.py --n-agents 6 ..\pharos_runs\tok4096\sh\line_n6\src1\runs ..\pharos_runs\tok4096\sh\line_n6\src2\runs
 ```
+
+## Note, 2026-12-07: the 122B alone
+
+Written after the 122B's cells ran and before any of their results was read.
+
+- **The 27B left the lab server before its cells ran.** It stopped answering
+  on 2026-12-05, and on 2026-12-06 the server no longer listed it. Its two
+  cells (`line8_27b_src_c`, `line8_27b_src_d`) wait in the queue; nobody
+  knows whether it comes back.
+- **The 122B's four cells ran** on 2026-12-07 from 00:34 to 01:51 (54-77
+  minutes a cell, about 2 s per call), 40 runs, and passed the automatic part
+  of rule 1 on both lines: the configuration and the pool hashes as planned,
+  no invalid decision, every round-1 message prompt 459 tokens (the line of
+  six too), the source scripted as planned (its fixed action, no model call,
+  messages of its pool only), no think tag in a delivered message;
+  `verify_prompts.py` found nothing in 13,440 prompts and `audit_corpus.py`
+  no issue. One action call reached the cap and was still read; seven action
+  calls held a think tag that no other agent saw. Nothing else of these runs
+  has been read: no cooperation, no message share, no signal.
+- **Rules 2-4 and the sanity check are read on the 122B alone.** "In both
+  models" becomes "in the 122B"; the tests are the same one-sided
+  Mann-Whitney tests on its own run means (5 against 5; Holm over the seven
+  distances of the line of eight) and the same Fisher test on its own
+  messages. `line_report.py` reads them so with `--one-model` (and
+  `--game sh`).
+- **The line of six is read by the same rules,** on its five distances
+  (`--n-agents 6`), and reported beside the line of eight as a second line,
+  not pooled with it. Where the two lines give different verdicts, both are
+  reported.
+- **The predictions stand as written,** read for the 122B. The two that
+  compare the models (the 27B's margins smaller than the 122B's; every source
+  harms less in both models) are not readable without the 27B.
+- **If the 27B's cells run later,** rules 2-4 are read again as first
+  written, with both models, and both readings are reported.
+- **The reading** (from `cheaptalk_bench`), with `line_report.py`'s Stag Hunt
+  reading committed with this note:
+
+```
+python line_report.py --game sh --one-model --models Qwen3.5-122B-A10B --n-agents 8 --roots ..\pharos_runs\tok4096\sh\line_n8\src1\runs ..\pharos_runs\tok4096\sh\line_n8\src2\runs ..\pharos_runs\tok4096\sh\line_n8\runs
+python line_report.py --game sh --one-model --models Qwen3.5-122B-A10B --n-agents 6 --roots ..\pharos_runs\tok4096\sh\line_n6\src1\runs ..\pharos_runs\tok4096\sh\line_n6\src2\runs ..\pharos_runs\tok4096\sh\line_n6\runs
+```
+
+The natural line (`baseline`) of each length ran in the earlier queue, in
+`line_n8\runs` and `line_n6\runs`; rule 5's description and the sanity
+check need it. The same commands give rules 5-9 of the LLM sources, which
+`docs/sh_counterparts_plan.md` reads.
