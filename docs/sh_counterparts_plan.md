@@ -295,3 +295,31 @@ The first `intent_report.py` line reads R2 for the cycle and the clique
 against the same-day control; the second, for the star against the grid.
 The two `line_report.py` lines are those of `docs/sh_sources_plan.md`'s note
 of 2026-12-07: they print that plan's rules 2-4 and this plan's rules 5-9.
+
+## Note, 2026-12-07 (late): rule 1, read
+
+Written after this plan was committed (`8b44f80`) and before any other reading.
+
+- **The matching, fixed.** `sh_counterparts_rule1.py` found no original for 21
+  cells. Their Prisoner's Dilemma originals were written before the config held
+  `agent_models` and `forecast_probe`, so the two configurations differed in
+  keys that are off in both. The script now leaves None and False out of the
+  match (an absent switch is off). No other key differs between any cell and
+  its original.
+- **The automatic part passes in every cell,** all 32 of them (the 30 queue
+  cells, with the competitive and team cells of each line counted apart):
+  - 5 runs each;
+  - invalid decisions at most 0.019;
+  - valid private calls at least 0.977;
+  - every round-1 message prompt one token shorter than the original's;
+  - no think tag in a delivered message.
+
+  120 calls reached the cap, 117 of them in the four cells with the
+  manipulator's aim (56, 41, 11 and 9).
+- **`verify_prompts.py`** rebuilt 51,200 prompts and flagged four runs. In each
+  case the flagged word is in round 16 ("sixteen", "16 rounds"), in a message
+  an agent wrote that round, counting the rounds behind it. With the word
+  masked in copies of the four runs, nothing is found (1,152 prompts).
+  `audit_corpus.py` found no issue.
+- **Rule 1 passes for all thirty cells.** Experiment A's hand check of
+  inverted forecasts comes with its reading.

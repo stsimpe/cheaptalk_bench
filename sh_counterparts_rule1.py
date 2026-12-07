@@ -36,7 +36,9 @@ MAX_INVALID, MIN_VALID, RUNS = 0.10, 0.90, 5
 
 
 def signature(cfg: dict, topo: dict) -> tuple:
-    keep = {k: v for k, v in cfg.items() if k not in IGNORED}
+    # A key a record lacks is a switch that did not exist yet when it ran, so it was off: None and False are left
+    # out, and a record written before agent_models or forecast_probe existed matches its later twin.
+    keep = {k: v for k, v in cfg.items() if k not in IGNORED and v is not None and v is not False}
     return (topo.get("type"), topo.get("n_agents"), repr(sorted(keep.items(), key=lambda kv: kv[0])))
 
 

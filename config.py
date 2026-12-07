@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, asdict
 from typing import Literal
 
 
-GameName = Literal["pd", "sh"]
+GameName = Literal["pd", "sh", "sd", "hm"]
 ConditionName = Literal["no_comm", "cheap_talk"]
 # RQ4: a moderation layer inside the channel. The filter inspects each composed
 # message and, when it fires, the message is not delivered -- the sender still

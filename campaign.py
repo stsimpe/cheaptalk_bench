@@ -370,9 +370,10 @@ def main() -> int:
                          "whole session does not fit in the runtime limit, and to "
                          "resume after a session is killed part-way: pass the "
                          "scenarios that have not been produced yet.")
-    ap.add_argument("--games", nargs="+", default=None, choices=["pd", "sh"],
-                    help="Restrict to these games (default: both, as every "
-                         "campaign so far). The RQ4 filter cell only needs pd.")
+    ap.add_argument("--games", nargs="+", default=None, choices=["pd", "sh", "sd", "hm"],
+                    help="Restrict to these games (default: pd and sh, as every "
+                         "campaign so far). The RQ4 filter cell only needs pd. "
+                         "sd (Snowdrift) and hm (Harmony): docs/liar_games_plan.md.")
     ap.add_argument("--message-filter", default="none",
                     choices=["none", "F1_competitive", "F3_relative_gain",
                              "block_all"],

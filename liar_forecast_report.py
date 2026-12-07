@@ -80,7 +80,7 @@ COOP = "Cooperate"
 # A record's actions and intentions in the Prisoner's Dilemma's names, per game
 # (the identity for "pd"): collect() reads a Stag Hunt record as the rules read
 # a Prisoner's Dilemma one.
-CANON = {g: dict(zip(GAMES[g].action_labels, LABELS)) for g in ("pd", "sh")}
+CANON = {g: dict(zip(GAMES[g].action_labels, LABELS)) for g in GAMES}
 THINK = re.compile(r"</?think", re.I)
 STRICT = {"U", "K"}
 MIN_VALID, MAX_INVALID, MIN_N, MIN_FIRST = 0.90, 0.10, 20, 4

@@ -158,9 +158,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--no-probe", action="store_true")
     p.add_argument("--quick", action="store_true")
     p.add_argument("--games", nargs="+", default=["pd", "sh"],
-                   choices=["pd", "sh"],
+                   choices=["pd", "sh", "sd", "hm"],
                    help="Restrict to these games. The default runs both, which "
-                        "is what every campaign so far did.")
+                        "is what every campaign so far did. sd (Snowdrift) and hm "
+                        "(Harmony) are run only when named (docs/liar_games_plan.md).")
     p.add_argument("--scenarios", nargs="+", default=None,
                    choices=[s[0] for s in SCENARIOS])
     p.add_argument("--skip-baseline", action="store_true")

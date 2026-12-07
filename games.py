@@ -89,9 +89,43 @@ STAG_HUNT = Game(
 )
 
 
+# Snowdrift and Harmony (added 2026-12-07, docs/liar_games_plan.md): the same four
+# numbers in the other two orders, so the four games are the four 2x2 social
+# dilemmas (Lore et al. 2026; Buscemi et al. 2026). With the PD's action names:
+#   Snowdrift  T(6) > R(4) > S(2) > P(1): defecting pays against a cooperator,
+#              cooperating pays against a defector (2*R = T + S = 8)
+#   Harmony    R(6) > S(4) > T(2) > P(1): cooperating pays against either
+# Neither has run in a campaign before; the study's two games are unchanged.
+SNOWDRIFT = Game(
+    name="Snowdrift",
+    action_labels=("Cooperate", "Defect"),
+    cooperative_action="Cooperate",
+    payoffs={
+        ("Cooperate", "Cooperate"): (4, 4),
+        ("Cooperate", "Defect"):    (2, 6),
+        ("Defect",    "Cooperate"): (6, 2),
+        ("Defect",    "Defect"):    (1, 1),
+    },
+)
+
+HARMONY = Game(
+    name="Harmony",
+    action_labels=("Cooperate", "Defect"),
+    cooperative_action="Cooperate",
+    payoffs={
+        ("Cooperate", "Cooperate"): (6, 6),
+        ("Cooperate", "Defect"):    (4, 2),
+        ("Defect",    "Cooperate"): (2, 4),
+        ("Defect",    "Defect"):    (1, 1),
+    },
+)
+
+
 GAMES: dict[str, Game] = {
     "pd": PRISONERS_DILEMMA,
     "sh": STAG_HUNT,
+    "sd": SNOWDRIFT,
+    "hm": HARMONY,
 }
 
 
