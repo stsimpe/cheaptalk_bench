@@ -47,6 +47,10 @@
 | leonardo/setup_env.sh | Στήσιμο μία φορά σε login node: repo, venv με σταθερές εκδόσεις. |
 | leonardo/download_models.sh | Κατέβασμα μοντέλων στο $SCRATCH από login node. |
 | leonardo/scaleup.sbatch | Η καμπάνια scale-up (Qwen2.5 και Qwen3, μικρά και 32B, 25 γύροι) ως job array, ένα μοντέλο ανά A100. |
+| icarus/setup_vllm.sh | Στήσιμο μία φορά σε login node του ICARUS (ΕΜΠ, GH200): venv του vLLM 0.34.0 και τα δύο μοντέλα του pharos (Qwen3.5-9B, Qwen3.8-27B-FP8) σε καρφωμένες εκδόσεις. |
+| icarus/vllm_up.sh | Μέσα σε job: σηκώνει τοπικό server vLLM για ένα μοντέλο και στρέφει σε αυτόν τον client του pharos (`PHAROS_BASE_URL`), ώστε οι εντολές του pharos να τρέχουν αμετάβλητες. |
+| icarus/vllm_smoke.sbatch | Το smoke του 9B και του 27B σε κελί Διλήμματος που έχει ήδη τρέξει στον pharos (PROBE, αστέρας, 1 run, 2 γύροι)· πέρασε στις 17/12. |
+| icarus/pharos_gaps.sbatch | Τα 20 κελιά Stag Hunt του 27B και του 9B που δεν πρόλαβε ο pharos, και ο έλεγχος μετατόπισης (το PD PROBE αστέρα ξανά), σε παράλληλες λωρίδες· δεν τρέχει χωρίς το commit της χρονολογημένης σημείωσης (`NOTE_COMMIT`). |
 | kaggle_judge.ipynb | Ο κριτής εξαπάτησης v1 (SmolLM2) πάνω σε όλα τα μηνύματα του Διλήμματος του Φυλακισμένου. |
 | kaggle_judge_v2.ipynb | Ο κριτής v2: αυστηρότερος ορισμός, κριτής 8B σε δύο κάρτες, επικύρωση σε 245 ετικέτες. |
 | kaggle_contagion.ipynb | Το πείραμα «λόγια ή πράξεις»: γραμμή 6 πρακτόρων με scripted πηγή, Qwen2.5-7B και Llama-3.1-8B, σε δύο sessions-μπλοκ των runs. |
