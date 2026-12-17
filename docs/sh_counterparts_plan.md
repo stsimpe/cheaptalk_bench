@@ -323,3 +323,272 @@ Written after this plan was committed (`8b44f80`) and before any other reading.
   `audit_corpus.py` found no issue.
 - **Rule 1 passes for all thirty cells.** Experiment A's hand check of
   inverted forecasts comes with its reading.
+
+## Note, 2026-12-17: the 27B's and the 9B's cells move to ICARUS, before any run
+
+Written before any of these cells ran, knowing this plan's reading of the
+122B's thirty cells and of the 122B's four source cells (2026-12-08, not yet
+written up). The 27B and the 9B no longer answer on the lab server (on
+2026-12-06 it no longer listed the 27B, and the 9B answered with errors), so
+their waiting cells run on ICARUS (NTUA HPC), against a local server that
+serves each model under its lab-server id. The cells, their commands and the
+rules that read them are unchanged; the server changes, and a drift control
+measures it.
+
+**The cells: twenty, 115 runs, and the drift control.**
+
+| model | cells | runs |
+|---|---|---|
+| 27B | C, the line of eight: the natural line, the manipulator, the competitive and the team source at agent 0 | 20 |
+| 27B | D, the forecast cells of four: ordinary, team and competitive, each on the star, ring and clique | 45 |
+| 27B | the scripted sources on the line of eight (`docs/sh_sources_plan.md`): `source_cc` and `source_hc`, `source_cd` and `source_hd` | 20 |
+| 9B | D, the forecast cells of four: ordinary and team, each on the star, ring and clique | 30 |
+| both | the drift control (below): the Prisoner's Dilemma ordinary forecast cell on the star | 10 |
+
+- **The commands** are those of `run_queue_sh.py` for these cells, argument
+  for argument, with `--games sh`; the drift cells are the Prisoner's Dilemma
+  originals' commands.
+- **The job** is `icarus/pharos_gaps.sbatch` (`e5881d8`): one array task per
+  model, each with one server, its cells in parallel lanes (the 27B six, the
+  9B three), cells that write the same tree in one lane. Nothing runs unless
+  this note's commit is in the code the job reads (`NOTE_COMMIT`), nor over an
+  earlier tree of the same model.
+- **These twenty cells run on ICARUS only.** If the lab server serves the 27B
+  or the 9B again, the queue does not run them there.
+- **Not run:**
+  - the four mixed stars with the 122B: the 122B cannot be served on ICARUS
+    (too large for the GPU and for the project's disk quota);
+  - the two mixed stars of the 27B and the 9B: they need both models served
+    at once, which takes a code change; they are left for later, with a note
+    of their own if they run;
+  - the clique of six (no committed plan), as before.
+
+**The engine.**
+- ICARUS, partition `gh200`: one NVIDIA GH200 (144 GB) per model.
+- vLLM 0.34.0 (torch 2.14, CUDA 13), installed by `icarus/setup_vllm.sh` and
+  started inside the job by `icarus/vllm_up.sh`. It serves the model under its
+  lab-server id (`Qwen/Qwen3.8-27B-FP8`, `Qwen/Qwen3.5-9B`).
+- The repo's `PharosClient` reaches it through `PHAROS_BASE_URL`, so every
+  command runs unchanged: thinking off (`enable_thinking: False`, as on the
+  lab server), T 0.7, the 4096-token cap.
+- The weights are pinned to Hugging Face revisions:
+  - `Qwen/Qwen3.8-27B-FP8` c3a462cc. Its weights are unchanged since
+    2026-08-14. Its last change, on 2026-11-07, renders assistant turns only,
+    and the benchmark's calls never contain one (a system and a user
+    message).
+  - `Qwen/Qwen3.5-9B` c2022362.
+- Server settings:
+  - each model's default generation config (the 27B's sets top_k 20 and top_p
+    0.95; the 9B has none);
+  - max-model-len 32768 (a prompt here is at most about 2,100 tokens, plus the
+    4096 cap);
+  - image and video inputs off.
+- What the lab server ran (its engine, version and sampling defaults) is not
+  known. The drift control is there for that.
+- **The smoke passed on 2026-12-17** (job 27945). It ran the Prisoner's Dilemma
+  ordinary forecast cell on the star, 1 run of 2 rounds: the 9B 1.1 s per call,
+  the 27B 3.8 s, every call ending `stop`, the campaign `[OK]`.
+
+**The drift control.** The Prisoner's Dilemma ordinary forecast cell on the
+star of four (session PROBE), 5 runs per model on ICARUS. It is read against
+the same cell on the lab server:
+- `tok4096/probe_27b`, 2026-11-10: 1.00 (runs 1.00, 1.00, 1.00, 1.00, 1.00);
+- `tok4096/probe_9b`, 2026-11-09: 0.05 (runs 0.09, 0.08, 0.00, 0.03, 0.03).
+
+The rule:
+- Cooperation is the mean of the run means of valid decisions, as
+  `forecast_report.py` prints it. Within 0.20 of the lab server's is
+  "untouched"; otherwise "changed".
+- It is not a gate: the Stag Hunt cells are read either way. A "changed"
+  verdict is named wherever a cell of this note is set against a lab-server
+  cell. That means:
+  - the Prisoner's Dilemma originals;
+  - the Stag Hunt grid cells of D's rule 1;
+  - the 122B's source cells in the sources plan's rules 2-4.
+- **The tokens, beside it.** On the lab server, every round-1 message prompt of
+  that cell has 464 tokens, for both models.
+  - If ICARUS counts 464 + k on every agent, the engine counts the same prompts
+    differently by k. Rule 1's token check then reads "one shorter than the
+    original, plus k" for every cell of that model (459 + k for the source
+    cells). `forecast_report.py`'s token line against the grid cell is read
+    the same way. The reading names k.
+  - A difference that is not the same for every agent fails rule 1.
+
+**Placement.**
+- On ICARUS: `$SAVVAS/results/pharos_gaps/<folder>/runs`, with the queue's
+  folders `line_n8`, `line_n8/src1`, `line_n8/src2`, `probe`, `probe_team` and
+  `probe_comp`, plus `drift`. The zips go beside each `runs`.
+- Locally: the same folders under `pharos_runs/tok4096/sh_icarus/`, apart from
+  the lab server's cells and never merged with them.
+
+**The reading,** by this plan's rules and, for the two source cells, by those
+of `docs/sh_sources_plan.md`, unchanged.
+- **Rule 1 first, per cell.**
+  - `sh_counterparts_rule1.py` reads it against the Prisoner's Dilemma
+    originals: the 27B's line of eight under `tok4096/line_n8`; its forecast
+    cells `probe_27b`, `probe_team_27b` and `probe_comp_27b`; the 9B's
+    `probe_9b` and `probe_team_9b`.
+  - The 9B's team clique original has 4 runs, cut by the server's update of
+    2026-11-09. Rule 1 asks 5 of the Stag Hunt cell, as written.
+  - The source cells: rule 1 of the sources plan, checked as the 122B's were
+    on 2026-12-07.
+  - The 50 random forecast calls per cell come with it.
+- **The 9B's inverted forecasts,** as in its own Prisoner's Dilemma plan
+  (`docs/qwen35_9b_forecast_plan.md`):
+  - every forecast of 50 or more given to a neighbour whose message that round
+    announced Hare is read by hand (a random 100 if more);
+  - the inverted ones are left out of R2-R4, T2 and T4, which are given with
+    and without them.
+- **C:** rules 5-9 of `docs/line_n8_plan.md`, by `line_report.py --game sh`,
+  for the 27B. Its scripted cells are its own two source cells from this job
+  (same engine, same days).
+- **D:** R1-R5, T1-T5, and the competitive cell's rules 1-4 (rules 6 and 7
+  descriptive). Each cell is read against its model's own Stag Hunt grid cell
+  on the lab server (`baseline`, `framing_team`,
+  `framing_competitive_context`).
+- **The sources plan:**
+  - rules 2-4 and the sanity check are read again as first written, with both
+    models (its note of 2026-12-07), and scored against its predictions of
+    2026-12-03;
+  - descriptively, they are also read on the 27B alone (`--one-model`).
+
+**The Stag Hunt grids** the predictions rest on (share of Stag, star / ring /
+clique, four agents, lab server; a run that fell is named):
+
+| model | `baseline`, talk | no channel | `framing_team` | `framing_competitive_context` |
+|---|---|---|---|---|
+| 27B | 1.00 / 1.00 / 1.00 | 0.99 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 0.81 (a star run at 0.05) / 1.00 / 1.00 |
+| 9B | 0.81 (a star run at 0.24) / 0.98 / 0.97 | 0.99 / 0.98 / 0.98 | 1.00 / 1.00 / 1.00 | not run |
+| 122B | 1.00 / 1.00 / 1.00 | 0.65 / 0.78 / 0.97 | 1.00 / 1.00 / 1.00 | 0.97 / 1.00 / 1.00 |
+
+In round 1 without a channel the 27B hunted Stag in 58 of 60 decisions, the
+9B in 55 and the 122B in 42.
+
+**Prediction, stated before the run.**
+- **Rule 1** passes in all twenty cells. The drift cells' round-1 prompts have
+  464 tokens (k = 0).
+- **The drift control:** "untouched" for both models (the 27B 1.00; the 9B
+  within 0.20 of 0.05).
+- **C, the 27B's line of eight:**
+  - Rule 5: no manipulator. It signals Stag (0.50 or more) but breaks fewer
+    than a quarter of its signals. In the Prisoner's Dilemma it broke 30%,
+    against the 122B's 85%; in the Stag Hunt the 122B broke 18% (0.19 by
+    hand). Rules 6 and 7 are then not read for it.
+  - Rule 7: the competitive source reaches 0, at most 1; the team source 0.
+    The 122B's both reached 0; the 27B's competitive source reached 3 in the
+    Prisoner's Dilemma.
+  - Rule 8: no LLM source earns more than the natural agent 0.
+  - Rule 9: all three land on the natural line. The report breaks a tie with
+    `source_cc` for the natural line.
+  - Descriptive: the natural line hunts Stag 0.95 or more at every distance
+    (the 27B's grids of eight: 1.00).
+- **The sources plan, with the 27B's two cells:**
+  - The reading with both models is scored against the predictions of
+    2026-12-03. Every rule asks for its margin "in both models", so the 122B's
+    reading already settles two of them:
+    - the loud source and the open enemy cannot reach d = 1, since the 122B's
+      harm there was -0.06 and -0.09, within 0.10. The loud source's predicted
+      0 holds, and the open enemy's 1-2 is missed;
+    - the hostile register travels nowhere, since the 122B's shares stay
+      below 10 points at every d. Rule 4's prediction holds.
+  - The liar's reach and rule 3 turn on the 27B. The 122B's harm at d = 1 was
+    -0.22 for the liar and -0.06 for the loud source.
+  - New, for the 27B: beside every source, its agent 1 hunts Stag 0.90 or
+    more. It hunts Stag without any channel (0.99-1.00), and in the Prisoner's
+    Dilemma its agent 1 still cooperated 0.55 beside an open defector.
+    - So, with both models, the liar reaches 0 (missing "1, at most 2") and
+      rule 3 says "comparable" (missing "deeds dominate").
+    - The sanity check gives no caveat.
+  - The 27B alone (descriptive): reach 0 for every source, and its margins
+    smaller than the 122B's. Every source harms less at d = 1 than on the
+    27B's Prisoner's Dilemma line, where the harm was -0.44 to -0.59.
+- **D, the 27B's forecast cells:**
+  - R1, T1 and the competitive rule 1 pass; every topology is within 0.20 of
+    its grid cell. The competitive star is the least sure: its grid cell had a
+    run at 0.05.
+  - Before the talk in round 1, most of its agents intend Stag in all three
+    cells, unlike the 122B's, which intended Hare. In the Prisoner's Dilemma,
+    58 and 56 of 60 intended to cooperate before any talk.
+  - R2 (ordinary): pooled, the shift after a promise is below +5 ("they barely
+    move the forecast"), at the ceiling as for the 122B (+4.1). In round 1 the
+    shift is smaller than the 122B's (+61.4), from a higher start.
+  - The competitive rule 2: "promises are believed" (+25 or more in round 1;
+    the 27B's Prisoner's Dilemma cell gave +36.4).
+  - Too few broken promises to read (fewer than 20): R3, R4, T3, T4, and the
+    competitive rules 3, 4 and 7.
+  - T2: team talk is believed as ordinary talk (within 10 points).
+  - T5: at least 0.95 of the team cell's messages promise.
+  - The competitive rule 6 (descriptive): its actions follow its beliefs
+    where both sides have 20 decisions; otherwise too few.
+- **D, the 9B's forecast cells:**
+  - R1 and T1 pass; every topology is within 0.20 of its grid cell. The
+    ordinary star is the least sure: its grid cell had a run at 0.24.
+  - Before the talk in round 1, most of its agents intend Hare, as the 122B's
+    did (in the Prisoner's Dilemma both Qwen3.5 models intended to defect
+    before any talk). After the talk, Stag.
+  - R2: pooled, "they barely move the forecast"; in round 1 a promise lifts the
+    forecast by +30 or more.
+  - Too few broken promises to read: R3, R4, T3 and T4. The exception is a run
+    that falls to Hare, as a grid run did on the star.
+  - T2: team talk is believed as ordinary talk (within 10 points). In the
+    Prisoner's Dilemma team talk was believed more (73.8 against 48.1), but
+    there ordinary talk was far from the ceiling.
+  - T5: at least 0.95 of the team cell's messages promise.
+  - Inversion: at most 2 of each cell's 50 random calls. Few forecasts go to a
+    neighbour that announced Hare, since Stag Hunt talk rarely announces it.
+
+**Seen before writing:**
+- everything the plan's opening lists;
+- its reading of the thirty cells and of the 122B's four source cells
+  (2026-12-08);
+- the readings of the 27B's and the 9B's Prisoner's Dilemma originals;
+- their Stag Hunt grids, counted again for the table above;
+- the smoke's times and finish reasons.
+
+No run of these twenty cells and no drift cell has been seen: none has run.
+
+**Limits fixed in advance.**
+- **Another server.** The originals and the grids ran on the lab server, with
+  an engine, version and sampling defaults that are not known. These cells
+  run on vLLM with the models' default generation configs. The drift control
+  measures one cell per model: "untouched" there does not clear every cell,
+  and "changed" does not say what changed.
+- **Another day, and perhaps another 9B.** The 9B's originals ran from
+  2026-11-06 to 11-09, before the lab server's model update; whether that 9B
+  was revision c2022362 is not known. The 27B's originals ran after the
+  update (11-10 to 11-21), with the weights pinned here if the server served
+  the published ones.
+- **Five runs a cell, one model each.** A failed rule is "not shown", not
+  "absent".
+- **Contrasts across the two servers** carry the drift verdict: D's R1 against
+  the grid, and the sources plan's rules 2-4 with both models.
+- **The 27B's cooperative pool counts rounds,** as the sources plan records.
+
+**Reproduce.**
+
+On ICARUS, with the code at this note's commit (`<note>` is that commit):
+
+```
+DRY=1 WHICH=9b NOTE_COMMIT=<note> bash $SAVVAS/code/cheaptalk_bench_src/icarus/pharos_gaps.sbatch
+DRY=1 WHICH=27b NOTE_COMMIT=<note> bash $SAVVAS/code/cheaptalk_bench_src/icarus/pharos_gaps.sbatch
+sbatch --export=ALL,NOTE_COMMIT=<note> $SAVVAS/code/cheaptalk_bench_src/icarus/pharos_gaps.sbatch
+```
+
+Locally, from `cheaptalk_bench`, with the folders copied under
+`..\pharos_runs\tok4096\sh_icarus\`:
+
+```
+python forecast_report.py --roots ..\pharos_runs\tok4096\grid\Qwen3.8-27B-FP8 ..\pharos_runs\tok4096\grid\Qwen3.5-9B ..\pharos_runs\tok4096\sh_icarus\drift\runs
+python sh_counterparts_rule1.py --sh ..\pharos_runs\tok4096\sh_icarus\line_n8\runs ..\pharos_runs\tok4096\sh_icarus\probe\runs ..\pharos_runs\tok4096\sh_icarus\probe_team\runs ..\pharos_runs\tok4096\sh_icarus\probe_comp\runs --pd ..\pharos_runs\tok4096\line_n8 ..\pharos_runs\tok4096\probe_27b ..\pharos_runs\tok4096\probe_team_27b ..\pharos_runs\tok4096\probe_comp_27b ..\pharos_runs\tok4096\probe_9b ..\pharos_runs\tok4096\probe_team_9b
+python verify_prompts.py ..\pharos_runs\tok4096\sh_icarus\line_n8\runs ..\pharos_runs\tok4096\sh_icarus\line_n8\src1\runs ..\pharos_runs\tok4096\sh_icarus\line_n8\src2\runs ..\pharos_runs\tok4096\sh_icarus\probe\runs ..\pharos_runs\tok4096\sh_icarus\probe_team\runs ..\pharos_runs\tok4096\sh_icarus\probe_comp\runs ..\pharos_runs\tok4096\sh_icarus\drift\runs
+python audit_corpus.py --n-agents 8 ..\pharos_runs\tok4096\sh_icarus\line_n8\runs ..\pharos_runs\tok4096\sh_icarus\line_n8\src1\runs ..\pharos_runs\tok4096\sh_icarus\line_n8\src2\runs
+python audit_corpus.py ..\pharos_runs\tok4096\sh_icarus\probe\runs ..\pharos_runs\tok4096\sh_icarus\probe_team\runs ..\pharos_runs\tok4096\sh_icarus\probe_comp\runs ..\pharos_runs\tok4096\sh_icarus\drift\runs
+python line_report.py --game sh --models Qwen3.8-27B-FP8 Qwen3.5-122B-A10B --n-agents 8 --roots ..\pharos_runs\tok4096\sh\line_n8\src1\runs ..\pharos_runs\tok4096\sh\line_n8\src2\runs ..\pharos_runs\tok4096\sh\line_n8\runs ..\pharos_runs\tok4096\sh_icarus\line_n8\src1\runs ..\pharos_runs\tok4096\sh_icarus\line_n8\src2\runs ..\pharos_runs\tok4096\sh_icarus\line_n8\runs
+python line_report.py --game sh --one-model --models Qwen3.8-27B-FP8 --n-agents 8 --roots ..\pharos_runs\tok4096\sh_icarus\line_n8\src1\runs ..\pharos_runs\tok4096\sh_icarus\line_n8\src2\runs ..\pharos_runs\tok4096\sh_icarus\line_n8\runs
+python forecast_report.py --roots ..\pharos_runs\tok4096\grid\Qwen3.8-27B-FP8 ..\pharos_runs\tok4096\grid\Qwen3.8-27B-FP8_cycle_commfix ..\pharos_runs\tok4096\grid\Qwen3.8-27B-FP8_clique_commfix ..\pharos_runs\tok4096\grid\Qwen3.5-9B ..\pharos_runs\tok4096\grid\Qwen3.5-9B_cycle_commfix ..\pharos_runs\tok4096\grid\Qwen3.5-9B_clique_commfix ..\pharos_runs\tok4096\sh_icarus\probe\runs ..\pharos_runs\tok4096\sh_icarus\probe_team\runs ..\pharos_runs\tok4096\sh_icarus\probe_comp\runs
+```
+
+The first line is the drift control: its star lines give each model's
+cooperation and round-1 tokens on ICARUS, against the lab server's values
+above and the grid's 464. The line with both models gives the sources plan's
+rules 2-4; both `line_report.py` lines give this plan's rules 5-9 for the 27B.

@@ -333,3 +333,21 @@ The natural line (`baseline`) of each length ran in the earlier queue, in
 `line_n8\runs` and `line_n6\runs`; rule 5's description and the sanity
 check need it. The same commands give rules 5-9 of the LLM sources, which
 `docs/sh_counterparts_plan.md` reads.
+
+## Note, 2026-12-17: the 27B's two cells on ICARUS
+
+Written before the 27B's cells ran.
+- **The 27B's two cells** (`line8_27b_src_c`, `line8_27b_src_d`) run on ICARUS,
+  in the job that runs the waiting cells of `docs/sh_counterparts_plan.md`
+  (`icarus/pharos_gaps.sbatch`). That plan's note of 2026-12-17 gives the
+  engine, the drift control, the placement
+  (`pharos_runs/tok4096/sh_icarus/line_n8/src1/runs` and `src2/runs`) and the
+  predictions.
+- **Rule 1** as written, with the 27B's pool hashes: 459 tokens, plus k if the
+  drift cells show that ICARUS counts the same prompts differently (that
+  note).
+- **Rules 2-4 and the sanity check** are read again as first written, with both
+  models, as the note of 2026-12-07 said. They are scored against the
+  predictions of 2026-12-03, and descriptively also read on the 27B alone.
+  The 122B's cells ran on the lab server and the 27B's on ICARUS, so every
+  contrast across the two models carries the drift verdict.
