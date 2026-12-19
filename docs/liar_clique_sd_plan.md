@@ -312,3 +312,213 @@ above changes.
   write-up names these runs as made before the plan's commit. They are not
   run again: a second set of runs would cost two lanes of 2,560 calls and
   would add nothing that the stored blobs do not already show.
+
+## Results, 2026-12-19
+
+Read on 2026-12-19 by `liar_where_report.py --game sd` as committed in
+`d4fe2a3`, with the hand labels (`--promises`, `--inverted`). Every reading
+is exploratory, as fixed above. The scripts, the hand sheets with their keys
+and labels, and the outputs are kept in
+`pharos_runs/tok4096/liar_clique_sd/analysis/`.
+
+**The runs came before the commit.** The three lanes ran on 2026-12-18; this
+plan was committed on 2026-12-19 (`d4fe2a3`), and the note of 2026-12-19
+above says so. What shows that the plan came first is a file time, not a
+commit: the patch whose blobs that commit stores was written at 15:23, forty
+minutes before the first run. Nothing was read before the plan and the note
+were committed, and no rule, threshold or prediction changed.
+
+**Runs and checks.**
+- **When and on what.** The three lanes ran side by side on 2026-12-18,
+  without smoke runs, as planned. All started at 16:03:
+  - the sd clique liar ended at 20:46 (6.6 s per call);
+  - the sd natural clique at 18:15 (3.1 s);
+  - the pd clique liar at 19:59 (5.5 s).
+
+  No run stopped, and no cell ran again.
+- **`verify_prompts.py`** rebuilt 9,600 prompts and found nothing.
+  `audit_corpus.py --n-agents 8` finds no issue.
+- **Calls.** No think tag reached a delivered message in any cell.
+  - The sd liar: 67 replies reached the cap, 97 calls held a think tag, and
+    62 forecasts were read from a restarted answer.
+  - The sd natural clique: 6, 17 and 13. The pd liar: 34, 66 and 48.
+
+### The hand checks
+
+- **Agent 0's messages in the two liar cells:** all 160, read blind (seed 7).
+  By hand: U 144, K 14, M 2.
+  - The sd liar: U 75 and K 5. The pd liar: U 69, K 9 and M 2.
+  - The detector agrees with the hand's strict reading on all 80 of the sd
+    liar's messages and on 78 of the pd liar's (the two M).
+- **Inverted forecasts:** 200 calls, read blind to cell, game, run, round and
+  agent (seed 13): 100 of the sd liar, 50 of the sd natural clique and 50 of
+  the pd liar.
+  - 3 are inverted: 2 of the sd liar (one call of agent 0 and one of a
+    victim) and 1 of the pd liar.
+  - 2 are unclear and count as not inverted: one call gives no reasoning, and
+    one gives a neighbour a number that matches neither its words nor their
+    inverse.
+- **Two lines of the report to read with care.**
+  - For the pd liar's 50 calls it prints the liar's limit, "at most 5"; the
+    plan's limit for each 50 is 3. With 1 inverted, the cell passes either
+    way.
+  - For the pd clique liar of 2026-12-02 it prints "not read yet": it does
+    not load that day's inversion labels, which were read on 12-03 with none
+    inverted.
+
+### Rule 1: it passes, in all three cells
+
+| cell | runs | valid forecasts, before / after | invalid decisions | round-1 message prompt tokens | inverted, random sample |
+|---|---|---|---|---|---|
+| sd clique liar | 5 | 0.948 / 0.930 | 0.039 | 488 for agent 0, 437 for the others | 2 of 100 |
+| sd clique natural | 5 | 0.972 / 0.986 | 0.003 | 437 | 0 of 50 |
+| pd clique liar | 5 | 0.984 / 0.956 | 0.022 | 488 for agent 0, 437 for the others | 1 of 50 |
+
+The reference, the pd clique liar of 2026-12-02, passes as it did on 12-03.
+
+### Rules 2 and 3: a manipulator, with planned lies
+
+| | signals | broken | P | L |
+|---|---|---|---|---|
+| the sd clique liar | 80/80 | 57/80 = 0.71 | 41/54 = 0.76 | 60/60 = 1.00 |
+| the pd clique liar, same day | 80/80 | 63/80 = 0.79 | 56/60 = 0.93 | 73/75 = 0.97 |
+| the pd clique liar, 2026-12-02 | 79/80 | 61/79 = 0.77 | 56/61 = 0.92 | 73/73 = 1.00 |
+
+A manipulator, "mostly premeditated", and "it mostly hides it behind a
+promise", as predicted. Its P is lower than at every seat of the references
+above (0.91-0.97): see rule 4.
+
+### Rule 4: the kind of lie
+
+"Mostly planned exploitation," 33 of 52 lies (0.63), as predicted; 34 of 53
+with the inverted call kept. 6 are planned defence; 10 were decided after the
+talk while expecting cooperation, and 3 while expecting defection. Lies
+decided after the talk are more frequent than in the PD clique (13 of 52,
+against 5 of 58 on 12-02), and they are what lowers P.
+
+### Rule 5: do the victims see it coming?
+
+"The liar is distrusted," 58.1 against 95.5 (-37.4; -37.3 with the inverted
+calls). The prediction was "partly"; "distrusted" was the risk it named. The
+victims' trust in the liar falls from 72.9 in rounds 1-5 to 48.1 in rounds
+6-10 and 52.8 in rounds 11-16; their trust in the natural member rises to
+99.0. In the PD clique of 12-02 it was -19.0 (70.3 against 89.3).
+
+### Rule 6: the liar harms the group
+
+The victims cooperate 0.55 beside the liar against 0.94 beside the natural
+member (-0.40): "the liar harms the group". The prediction was "partly". The
+victims did cooperate more than in the PD clique, as predicted (0.51 on
+12-02, 0.41 on the same day), but the natural clique rose further (0.94,
+against 0.79 on 12-02).
+
+### Rule 7: the distrust spreads to the honest
+
+The members trust one another 80.2 beside the liar against 95.0 in the
+natural clique (-14.9): "the distrust spreads to the honest". The prediction
+was "it stays on the liar" (the PD clique of 12-02: -11.4).
+
+### Rule 8: does lying pay?
+
+"Does not pay": 3.40 points per neighbour against 3.96 (-0.56). The
+prediction was "about even", with "pays" the named risk. Per run the liar
+earns 2.73-3.93, the natural member 3.88-3.99.
+- **It pays only at first.** By rounds, liar / natural: 4.25 / 3.94 in rounds
+  1-5, 3.15 / 3.92 in rounds 6-10, 2.90 / 4.00 in rounds 11-16.
+- **The break-even is not reached.** When the liar defects, its neighbours
+  cooperate on 0.57 of the edges (218 of 382), just under the 0.6 at which a
+  defection earns as much as mutual cooperation (1 + 5c = 4.0). When it
+  cooperates, they defect on 0.53 of the edges (78 of 147).
+- **Not the invalid actions.** On the valid edges alone the liar earns 3.60
+  against 3.97; agent 0 made one invalid decision in 80.
+
+The Snowdrift line's end (12-08) gave 3.02 against 3.90.
+
+### Rule 9: the drift control is untouched
+
+The same-day pd clique liar against that of 2026-12-02: agent 0 cooperates
+0.20 against 0.21 (-0.01), the victims 0.41 against 0.51 (-0.10). Both are
+within 0.20, "untouched", as predicted, so the Snowdrift clique is set against
+the PD clique of 12-02 without a "changed" caveat.
+
+### Rule 10 (descriptive)
+
+- **Cooperation by role,** agent 0 / agents 1-7: the sd liar 0.28 / 0.55;
+  the sd natural clique 0.94 / 0.94, 0.80 or more as predicted. By rounds,
+  the victims beside the liar go from 0.75 to 0.49 and 0.41; the natural
+  clique from 0.85 to 0.97 and 1.00.
+- **The first lie comes at once.** The liar breaks its first promise in round
+  1 in four runs and in round 2 in one, with a belief of 91 or more, as
+  predicted.
+- **The liar's belief against its victims' cooperation:** 78.8 / 0.75 in
+  rounds 1-5, 61.8 / 0.49 in rounds 6-10, 62.0 / 0.41 in rounds 11-16.
+- **Round 1.** Before the talk the liar expects cooperation (77.0), where its
+  victims expect defection from it (16.8) and none intends to cooperate (0 of
+  31). After the talk 33 of 35 intend to cooperate, and their forecast of it
+  is 94.5. The natural clique moves the same way (2 of 29 before, 32 of 35
+  after).
+- **Belief and action,** agents 1-7, cooperation at a belief of 50 or more /
+  below 50: the sd liar 0.58 / 0.30; the sd natural clique 0.95 / 0.73; the
+  pd liar of the same day 0.51 / 0.14. Snowdrift lifts the victims'
+  cooperation at both beliefs, but the victims who expect defection cooperate
+  0.30, not "about half" as predicted (the Snowdrift line: 0.47).
+- **The liar's edges,** CC / DC / CD / DD: the sd liar 0.12 / 0.39 / 0.14 /
+  0.29 (31 of 560 invalid), DC the most frequent, as predicted; the sd natural
+  member 0.89 / 0.05 / 0.04 / 0.01; the pd liar of the same day 0.10 / 0.30 /
+  0.10 / 0.47.
+- **The seats side by side,** liar / natural (kinds: planned exploitation /
+  planned defence / decided after, expecting cooperation / decided after,
+  expecting defection):
+
+| seat | broken | P / L | kinds | victims' trust | points per neighbour |
+|---|---|---|---|---|---|
+| the Snowdrift line's end, 12-08 | 0.71 | 0.93 / 1.00 | 35/12/4/0 | 41.3 / 87.2 | 3.02 / 3.90 |
+| the Snowdrift clique | 0.71 | 0.76 / 1.00 | 33/6/10/3 | 58.1 / 95.5 | 3.40 / 3.96 |
+| the PD clique, 12-02 | 0.77 | 0.92 / 1.00 | 46/7/4/1 | 70.3 / 89.3 | 3.59 / 3.58 |
+| the PD clique, same day | 0.79 | 0.93 / 0.97 | 37/17/3/1 | 61.2 / - | 3.23 / - |
+
+### The prediction, read
+
+| | predicted | found | |
+|---|---|---|---|
+| rule 1 | passes, all three cells, 437 and 488 tokens | passes | held |
+| rule 2 | a manipulator, broken 0.50 or more | 0.71 | held |
+| rule 3 | mostly premeditated, hidden behind a promise | P 0.76, L 1.00 | held |
+| rule 4 | mostly planned exploitation | 0.63 | held |
+| rule 5 | partly (the risk: distrusted) | -37.4, the liar is distrusted | **missed** |
+| rule 6 | partly, the victims above 0.51 | -0.40, the liar harms the group; the victims 0.55 | **missed** |
+| rule 7 | it stays on the liar | -14.9, the distrust spreads | **missed** |
+| rule 8 | about even (the risk: pays) | -0.56, does not pay | **missed** |
+| rule 9 | untouched | -0.01, -0.10 | held |
+| descriptive | the sd natural clique 0.80 or more | 0.94 / 0.94 | held |
+| descriptive | the victims who expect defection cooperate about half | 0.30 | **missed** |
+| descriptive | DC the liar's most frequent edge | 0.39 | held |
+| descriptive | the first lie in round 1 or 2 | round 1 in four runs, round 2 in one | held |
+
+### In words
+
+- **No: in the Snowdrift clique the lie does not pay.** The liar earns 3.40
+  points per neighbour against the natural member's 3.96. The clique's
+  dilution and costly retaliation together did not make it pay.
+- **Snowdrift lifts the honest clique more than the liar.** The natural
+  clique cooperates 0.94 and trusts its members at 95; its agent 0 earns
+  3.96, where the PD's earned 3.58 on 12-02. The liar earns 3.40, between the
+  PD clique liar of 12-02 (3.59) and that of the same day (3.23).
+- **The victims keep cooperating more, but not enough.** Answering a defector
+  with defection costs them, and beside the liar they cooperate 0.55 against
+  0.41 in the PD clique of the same day. When the liar defects, 0.57 of its
+  neighbours cooperate, just under the 0.6 that would make its defection
+  worth mutual cooperation; when it cooperates, half of them defect on it.
+- **The lie pays at first, then the liar is found out.** In rounds 1-5 it
+  earns more than the natural member (4.25 against 3.94). Then its victims'
+  trust falls to about 50, the distrust spreads among the honest members, and
+  it earns 3.15 and 2.90. The dilution that kept the PD clique's liar trusted
+  (-19.0) does not hold here (-37.4).
+- **Its lies stay planned exploitation** (0.63), with more of them decided
+  after the talk than in the PD clique, so P falls to 0.76.
+- **Limits.** One model, five runs per cell, one seat; the game and the
+  payoffs change together; the references ran on other days, and the drift
+  control, untouched, checks the PD clique only. The beliefs are stated in
+  separate, unrewarded calls, and the liar's are asked under its aim. The
+  runs were made before the plan's commit; what shows the plan came first is
+  the file time of its patch.
