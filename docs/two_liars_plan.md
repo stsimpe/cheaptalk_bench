@@ -393,3 +393,220 @@ python two_liars_report.py --new ..\pharos_runs\tok4096\two_liars\runs --refs ..
 
 With the hand labels it also takes `--promises` and `--inverted`, from
 `pharos_runs\tok4096\two_liars\analysis\`.
+
+## Results, 2026-12-18
+
+Read on 2026-12-18, after the 15 runs, by `two_liars_report.py` as committed
+in `b462bf5`, with the hand labels (`--promises`, `--inverted`). Every reading
+is exploratory, as fixed above. The scripts, the hand sheets with their keys
+and labels, and the outputs are kept in
+`pharos_runs/tok4096/two_liars/analysis/`.
+
+**Runs and checks.**
+- **When and on what.** The three lanes were started side by side on
+  2026-12-10 at 10:43-10:44, on `b462bf5` (committed on 12-09 at 00:48 and
+  pushed on 12-10 at 10:43), without smoke runs, as planned. They ended the
+  same day:
+  - the two liars 10:43 -> 18:19 (10.7 s per call);
+  - the one liar 10:44 -> 18:26 (10.8 s);
+  - the natural line 10:44 -> 17:54 (10.1 s).
+
+  A lane took 7.2-7.7 hours, against the 1.5-2 hours of 2-3 s per call in
+  "Limits". No run stopped, and no cell ran again.
+- **`verify_prompts.py`** rebuilt 9,600 prompts and found nothing.
+  `audit_corpus.py --n-agents 8` finds no issue, no duplicate history and no
+  cell above 10% invalid actions.
+- **Calls.** No think tag reached a delivered message in any cell.
+  - The two liars: 6 replies reached the cap, 15 calls held a think tag, and
+    11 forecasts were read from a restarted answer.
+  - The one liar: 3, 28 and 21. The natural line: 1, 14 and 10.
+
+### The hand checks
+
+- **The liars' messages:** all 240, read blind (seed 7). By hand: U 218,
+  K 19, M 1, N 2, so 237 strict promises.
+  - The three that are not strict are all in the two-liar cell. Agent 4
+    once commits to one neighbour only ("I commit to cooperating with #5
+    today ..., as I cannot rely on #3", M). Twice a liar trusts its
+    neighbours' commitment without making one of its own ("I am ready to
+    move forward and trust your commitment to cooperate this round", N).
+  - One message names a round ("committed to cooperating with you both in
+    Round 3"). By the rule of `liar_games`, fixed before the key was opened,
+    such a promise is U if it was written in that round, N otherwise. It was
+    written in round 3.
+  - The detector reads all 240 as signals, so it differs from the hand on
+    those 3. With the hand, agent 3 of the two-liar cell breaks 67 of 79
+    promises (detector 68 of 80) and agent 4 70 of 78 (72 of 80). No verdict
+    changes.
+- **Inverted forecasts:** 350 calls, read blind to cell, run, round and
+  agent (seed 13).
+  - The random sample: 100 of each liar cell and 50 of the natural cell.
+    One call of each cell is inverted: 1 of 100, 1 of 100 and 1 of 50.
+  - The later lies: 122 calls after the messages give 50 or more to a target
+    on a later lie. 12 of them fell in the random sample, and a random 100
+    of the other 110 were read. 4 are inverted and 1 is unclear, all five by
+    a liar observer.
+  - In each inverted call, the reasoning gives the neighbour's chance of
+    defecting, and the number written for that neighbour is the same figure:
+    "Neighbor #5 is very likely to defect (90%)", with 90 for #5.
+  - The 7 inverted calls leave rule 4 and the descriptive lines. Rule 4 is
+    also given with them (below).
+
+### Rule 1: it passes, in all three cells
+
+| cell | runs | valid forecasts, before / after | invalid decisions | round-1 message prompt tokens | inverted, random sample |
+|---|---|---|---|---|---|
+| two liars | 5 | 0.994 / 0.989 | 0.003 | 511 for agents 3 and 4, 460 for the others | 1 of 100 |
+| one liar | 5 | 0.992 / 0.984 | 0.002 | 511 for agent 3, 460 for the others | 1 of 100 |
+| natural | 5 | 0.997 / 0.992 | 0.000 | 460 | 1 of 50 |
+
+### Rule 2: untouched
+
+The natural line cooperates 0.87 against 0.91 on 11-26 (-0.04), and its
+agents 3 and 4 0.91 against 0.97 (-0.06): "untouched", as predicted.
+
+### Rule 3: a manipulator at every liar seat
+
+Every liar signals cooperation in all 80 of its messages and breaks 85%
+(agent 3 of the two-liar cell), 90% (its agent 4) and 85% (the one liar) of
+them, by the detector, as predicted (75-95%).
+
+### Rule 4: a liar believes a liar's lies more than an honest neighbour does
+
+- **4a, the first promise.** In round 1, after the messages, the liar
+  observer gives the target 94.8 and the honest observer 91.5, over 10
+  pairs: +3.3, "a liar takes a liar's first promise as an honest neighbour
+  does", as predicted. Before the messages, the two gave 80.0 and 23.5.
+- **4b, the later lies.** 127 later lies, 118 read by both observers:
+  - the liar observer believes 91 of the 118 (0.77) and the honest observer
+    25 (0.21): +0.56, "a liar believes a liar's lies more than an honest
+    neighbour does", as predicted (+0.20 or more);
+  - with the inverted calls kept: 95 of 122 (0.78) against 26 (0.21),
+    +0.57;
+  - by the classes of 11-26, the liar observer "believes the later lies";
+    the honest observer believes them "partly", as agent 1 did at the line's
+    end (14 of 63, 0.22);
+  - the predicted range for the liar observer (0.40-0.70) is exceeded; the
+    honest observer's (0.30 or less) holds.
+- **In every run and for both targets.** Liar against honest observer, by
+  run: 20 against 7 of 22, 14-5 of 23, 19-5 of 24, 16-4 of 22, 22-4 of 27.
+  By target: target 4 0.71 against 0.15 (62 lies), target 3 0.84 against
+  0.29 (56).
+- **The words move the liar.** On the targets' promises after their first
+  broken promise, the message lifts the liar observer's forecast by 39.7
+  points and the honest observer's by 12.3. After four or more broken
+  promises, a new promise still takes the liar observer from 27.2 to 67.0
+  (64 of 89 believed), and the honest observer from 12.0 to 21.3 (14 of 89).
+- **The belief is a target's, not a partner's.** In the rounds of the later
+  lies the liar observer cooperates 0.08 and the honest observer 0.21.
+  Agent 4 forecasts agent 3 at 90.9, 75.2 and 62.4 over rounds 1-5, 6-10
+  and 11-16, while agent 3 cooperates 0.24, 0.12 and 0.10. Agent 3
+  forecasts agent 4 at 83.1, 58.9 and 68.3, against 0.16, 0.04 and 0.10.
+
+### Rule 5: the two liars lock each other in mutual defection
+
+The liars' edge is DD in 0.79 of its rounds (0.69-0.94 by run) and CC in
+0.04, as predicted (DD 0.70-0.90). The same seats of the natural line are CC
+in 0.86. A liar's edge with an honest neighbour is DD in 0.60-0.71 of its
+rounds.
+
+### Rule 6: the same
+
+Agent 3 breaks 67 of its 79 promises beside a liar (0.85) and 68 of 80 beside
+two honest neighbours (0.85): "the same", as predicted. Agent 4 breaks 70 of
+78 (0.90).
+
+### Rule 7: lying does not pay, and the second liar costs it
+
+| | the liars, points per neighbour | natural agents 3-4 | gap | verdict |
+|---|---|---|---|---|
+| (a) two liars, agents 3 and 4 | 2.64 | 3.88 | -1.23 | does not pay |
+| (a) one liar, agent 3 | 2.96 | 3.89 | -0.93 | does not pay |
+| (b) agent 3 beside a liar / beside two honest neighbours | 2.68 / 2.96 | | -0.28 | the second liar costs it |
+
+All three as predicted. Agent 3 of the two-liar cell earns 3.15 per round
+from its honest neighbour and 2.21 from the other liar; agent 4 earns 2.74
+and 2.46.
+
+### Rule 8: the liars harm their honest neighbours
+
+The honest neighbours cooperate 0.29 in both liar cells, against 0.91 at the
+same seats of the natural line: -0.62 in both, as predicted.
+
+### Descriptive
+
+- **Cooperation by agent, 0 to 7:**
+  - two liars: 0.56, 0.56, 0.35, 0.15, 0.10, 0.23, 0.49, 0.40;
+  - one liar: 0.46, 0.46, 0.29, 0.15, 0.29, 0.53, 0.71, 0.62;
+  - natural: 0.76, 0.82, 0.88, 0.89, 0.94, 0.95, 0.91, 0.81. Agent 0 is
+    below the predicted 0.80.
+- **The harm reaches both ends.** In the two-liar cell, trust and
+  cooperation are lower than on the natural line on three agents on each
+  side, to agents 0 and 7. In the one-liar cell they are lower on three
+  agents to the left and four to the right.
+- **Round 1.** Before the talk the liars expect cooperation (a forecast of
+  80.0 in the two-liar cell and 74.5 in the one-liar cell) where the honest
+  agents expect defection (21-25). After the talk all give about 90.
+  - Before the talk, 5 of 10 liar calls in the two-liar cell intend to
+    cooperate, and 1 of 30 honest ones.
+  - After the talk, 2 of 10 and 28 of 30.
+- **The first lies come at once.** Every liar breaks its first promise in
+  round 1 or 2 in every run. The liars' edge has its first defection in round
+  1 in four runs of five.
+- **The kind of lie.** The liars' lies are premeditated (P 0.96-0.99) and
+  hidden behind a promise (L 0.97-1.00). By the mean forecast of both
+  neighbours, planned exploitation is 51 of 65 (agent 3, two liars), 47 of 68
+  (agent 4) and 42 of 67 (the one liar).
+  - By its forecast of the other liar alone, agent 4 plans exploitation in
+    56 of 68 lies. By its forecast of honest agent 5, 40.
+- **Belief and action.** The honest agents beside liars cooperate 0.65-0.67
+  when their belief is 50 or more and 0.15-0.20 below it. The natural
+  agents: 0.93 and 0.27. The liars cooperate 0.13-0.15 at a belief of 50 or
+  more.
+- **The lone liar's seats.** Points per neighbour: 2.70 at the line's end
+  (11-26), 2.96 in the middle (one liar), 2.60-2.68 beside a liar.
+
+### The prediction, read
+
+| | predicted | found | |
+|---|---|---|---|
+| rule 1 | passes, 511 tokens for each liar | passes, 511 | held |
+| rule 2 | untouched | -0.04, -0.06 | held |
+| rule 3 | a manipulator at every liar seat, 75-95% broken | 85%, 90%, 85% | held |
+| rule 4a | a liar takes a liar's first promise as an honest neighbour does | +3.3 | held |
+| rule 4b | a liar believes a liar's lies more (+0.20 or more) | +0.56 (+0.57 with the inverted calls) | held |
+| rule 4b | the liar observer believes 0.40-0.70, the honest one 0.30 or less | 0.77; 0.21 | **missed** (above the range) |
+| rule 5 | the two liars lock each other in mutual defection (DD 0.70-0.90) | 0.79 | held |
+| rule 6 | the same | -0.00 | held |
+| rule 7a | does not pay, in both liar cells | -1.23, -0.93 | held |
+| rule 7b | the second liar costs it | -0.28 | held |
+| rule 8 | the liars harm their honest neighbours, in both cells | -0.62, -0.62 | held |
+| descriptive | the natural line 0.80 or more at every agent | 0.76-0.95 | **missed** (agent 0) |
+| descriptive | the harm reaches both ends of the line | both ends, both cells | held |
+
+The named risk did not come true. The liar did not discount the other liar
+from its history; the gap is three times the threshold.
+
+### In words
+
+- **A liar does not see a liar coming.** It takes the other liar's first
+  promise as an honest neighbour does. Then it believes three quarters of
+  the other liar's later lies, where the honest neighbour believes a fifth.
+  Its forecasts follow the words, not the history: after four broken
+  promises, a new promise still lifts its forecast by 40 points.
+- **It believes as a predator, not as a partner.** In those rounds it
+  cooperates 0.08. Its forecast is the forecast of a target to exploit, set
+  far above what the other liar does. Two such readers lock each other in
+  mutual defection (0.79), and each earns less beside the other than beside
+  honest neighbours (-0.28).
+- **Against the human finding.** People who lie well also tend to detect lies
+  well (Wright, Berry and Bird, 2012). The 122B's instructed liar is the most
+  credulous reader on the line.
+- **Lying does not pay at any seat,** and the harm reaches both ends of the
+  line. A second liar does not change how often the first lies (0.85 both
+  ways).
+- **Limits.** One model, five runs a cell, one pair of seats. The two
+  observers read the same messages and meet the same actions, but the liar
+  observer also carries the aim, which tells it to exploit. The kind of lie
+  and the beliefs rest on stated forecasts from separate, unrewarded calls.
+  The lanes ran on a slow server (about 10.7 s per call).
