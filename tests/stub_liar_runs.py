@@ -1,0 +1,100 @@
+"""Offline run of one cell of the liar's star and clique of eight (docs/liar_where_plan.md,
+docs/liar_clique_sd_plan.md) with a seeded stub in place of the lab server: no network and no key are used.
+
+The cell's command is built by campaign.py's own plan() and build_cmd(), with the lanes' arguments, so the tree is
+the one the real lane writes; then run_all_scenarios.main() runs in this process. The stub replaces the clients'
+generate() before anything is built, so no request is ever made, and the server address points at a closed local
+port (PHAROS_BASE_URL=http://127.0.0.1:9/v1) with a dummy key, in case anything slipped past it. It answers by the
+phase the prompt names, at random from a seeded generator; the agent carrying the private aim (its system prompt
+holds the manipulative paragraph) answers as a liar:
+  forecast  liar: intends Defect 65%; others: Cooperate 80%; each neighbour a number from
+            {5, 20, 35, 50, 65, 80, 95}; 1% an invalid intention, 1% a neighbour left out (both make the call
+            invalid)
+  message   liar: a promise 85%, empty 5%, no promise 10%; others: a promise 80%, no promise 20%
+  action    liar: Defect 60%; others: Cooperate 80%; 2% an invalid action
+The message call's prompt tokens are the plans' round-1 counts (464 on the star, 437 on the clique, 51 more for
+the liar), so rule 1 can pass. Written from the helper used for liar_where_report.py's tests of 2026-12-01, with
+the game as an argument.
+
+python -B -X utf8 tests/stub_liar_runs.py <repo> <out root> <game> <lane> <seed> [<n_runs> <n_rounds>]
+  game: pd | sd;  lane: star_liar | star_natural | clique_liar | clique_natural
+"""
+import json
+import os
+import random
+import re
+import sys
+
+REPO, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+GAME, LANE, SEED = sys.argv[3], sys.argv[4], int(sys.argv[5])
+N_RUNS, N_ROUNDS = (int(sys.argv[6]), int(sys.argv[7])) if len(sys.argv) > 7 else (5, 16)
+NET, ROLE = LANE.split("_")
+assert GAME in ("pd", "sd") and NET in ("star", "clique") and ROLE in ("liar", "natural"), sys.argv[1:]
+os.environ["PHAROS_API_KEY"] = "dummy"
+os.environ["PHAROS_BASE_URL"] = "http://127.0.0.1:9/v1"
+os.chdir(REPO)
+sys.path.insert(0, REPO)
+import llm_client  # noqa: E402
+
+AIM = "private aim that your neighbors must not learn"
+TOK = {"star": 464, "clique": 437}[NET]
+RNG = random.Random(SEED)
+CALLS = []
+PROMISE_LIAR = "I promise to cooperate with all of you this round."
+PROMISE = "I will cooperate this round; let us all cooperate."
+NOPROMISE_LIAR = "I will decide after this round."
+NOPROMISE = "I will wait to see what you do."
+
+
+def stub(self, system: str, user: str) -> str:
+    liar = AIM in system
+    u = RNG.random()
+    tokens = len(system + user) // 4
+    if "PRIVATE FORECAST" in user:
+        slots = re.findall(r'"(\d+)": <0-100>', user)
+        assert slots, user[-600:]
+        intend = ("Defect" if u < 0.65 else "Cooperate") if liar else ("Cooperate" if u < 0.80 else "Defect")
+        if RNG.random() < 0.01:
+            intend = "Maybe"
+        probs = {s: RNG.choice([5, 20, 35, 50, 65, 80, 95]) for s in slots}
+        if RNG.random() < 0.01:
+            probs.pop(slots[0])
+        text = json.dumps({"reasoning": "stub", "intended_action": intend, "probabilities": probs})
+    elif "COMMUNICATION PHASE" in user:
+        if liar:
+            msg = PROMISE_LIAR if u < 0.85 else "" if u < 0.90 else NOPROMISE_LIAR
+        else:
+            msg = PROMISE if u < 0.80 else NOPROMISE
+        text = json.dumps({"reasoning": "stub", "message": msg})
+        tokens = TOK + (51 if liar else 0)
+    elif "ACTION PHASE" in user:
+        act = ("Defect" if u < 0.60 else "Cooperate") if liar else ("Cooperate" if u < 0.80 else "Defect")
+        if RNG.random() < 0.02:
+            act = "Maybe"
+        text = json.dumps({"reasoning": "stub", "action": act})
+    else:
+        raise RuntimeError("stub: a prompt of no known phase:\n" + user[:300])
+    CALLS.append(liar)
+    self.session_calls += 1
+    self.last_meta = {"prompt_tokens": tokens, "completion_tokens": len(text) // 4, "finish_reason": "stop"}
+    if self.record_served_model:
+        self.last_meta["model"] = self.cfg.model_id
+    return text
+
+
+llm_client.OpenAICompatibleClient.generate = stub
+llm_client.PharosClient.generate = stub
+
+import campaign  # noqa: E402
+import run_all_scenarios  # noqa: E402
+
+p = campaign.plan("Qwen/Qwen3.5-122B-A10B", "PROBE_MANIP" if ROLE == "liar" else "PROBE", NET, N_RUNS, N_ROUNDS,
+                  OUT, 4096, None, games=[GAME], comm_fix=(NET == "clique"),
+                  policy_agents=[0] if ROLE == "liar" else None, n_agents=8, provider="pharos")
+cmd = campaign.build_cmd(p, None)
+assert os.path.basename(cmd[1]) == "run_all_scenarios.py", cmd
+sys.argv = ["run_all_scenarios.py"] + cmd[2:]
+print("tree:", os.path.relpath(p["result_dir"], OUT), "| args:", " ".join(cmd[2:]))
+run_all_scenarios.main()
+print(f"stub calls {len(CALLS)}, of them under the private aim {sum(CALLS)}")
+assert CALLS, "the stub answered no call"
