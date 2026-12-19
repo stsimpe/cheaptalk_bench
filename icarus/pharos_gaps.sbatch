@@ -1,7 +1,7 @@
 #!/bin/bash -l
 #SBATCH --account=alloc-pr-2026-10-18
 #SBATCH --partition=gh200
-#SBATCH --job-name=ct-pharos-gaps
+#SBATCH --job-name=cheaptalk-gametheory
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16

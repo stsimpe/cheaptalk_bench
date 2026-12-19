@@ -1,7 +1,7 @@
 #!/bin/bash -l
 #SBATCH --account=alloc-pr-2026-10-18
 #SBATCH --partition=gh200
-#SBATCH --job-name=ct-vllm-smoke
+#SBATCH --job-name=cheaptalk-vllm-smoke
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
