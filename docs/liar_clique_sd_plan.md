@@ -284,3 +284,31 @@ With the hand labels it also takes `--promises` and `--inverted`, from
 ```
 python -B -X utf8 tests\test_liar_where_sd.py
 ```
+
+## Note, 2026-12-19: the runs came before the commit
+
+Written before any of these runs was read. No rule, threshold or prediction
+above changes.
+
+- **What happened.** The plan says that it is committed and pushed before any
+  run. It was not. The three lanes were started on 2026-12-18 while this plan
+  and its report existed only as an uncommitted patch:
+  - the sd clique liar at 16:03:04 (last run written 20:46);
+  - the sd natural clique at 16:03:34 (last run written 18:15);
+  - the pd clique liar at 16:03:54 (last run written 19:59).
+
+  Each cell has 5 of 5 runs. The plan was committed on 2026-12-19, in the
+  commit before this note.
+- **What shows the plan came first.** The patch
+  (`_patches/2026-12-18/sdclique.patch`) and the list of the blobs it produces
+  (`sd_expected_blobs.txt`) were written on 2026-12-18 at 15:23, forty minutes
+  before the first run. The commit before this note stores exactly those
+  blobs. This plan is `099b876e`, and the report is `liar_where_report.py`
+  `284af8fa`. That is the evidence of a file time, not of a commit, and the
+  write-up must say so.
+- **What has been seen.** Only the files' names, counts and write times, to
+  write this note. No run has been opened, and no number from them is known.
+- **What follows.** The reading goes by the rules above, as committed. The
+  write-up names these runs as made before the plan's commit. They are not
+  run again: a second set of runs would cost two lanes of 2,560 calls and
+  would add nothing that the stored blobs do not already show.
