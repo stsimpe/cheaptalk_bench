@@ -282,3 +282,164 @@ above changes.
   - points per neighbour are averaged per run, then over runs;
   - a difference above +10 in rule 5, or above +0.10 in rule 6, falls in
     none of the plan's classes and is printed as such.
+
+## Results, 2026-12-03 (recorded on 2026-12-18)
+
+Read on 2026-12-03, after the 20 runs, by `liar_where_report.py` as committed
+in `4ef4cd2`, with the hand labels (`--promises`, `--inverted`). Every reading
+is exploratory, as fixed above. The scripts, the hand sheets with their keys
+and labels, and the outputs are kept in
+`pharos_runs/tok4096/liar_where/analysis/`.
+
+**How the reading was kept.** On 12-03 the sheets, keys and labels lived in
+a scratch folder, which was deleted before the write-up. On 12-18:
+- the label scripts of 12-03 were recovered from the session's transcript;
+- the sheets and keys were rebuilt by the same script, `dump_where_hand.py`,
+  with the same seeds. The 11 messages and calls that the labels' notes quote
+  fall on the same ids, so the labels apply unchanged;
+- the report, run again on the current code, prints every line of its
+  12-03 output.
+
+**Runs and checks.**
+- **When and on what.** The four lanes ran side by side from the queue
+  `run_queue_where.py` (the note of 2026-12-01), on `4ef4cd2`, without smoke
+  runs, as planned. All started on 2026-12-02 at 00:11-00:12:
+  - the star liar ended at 04:56 (6.7 s per call), the star natural cell at
+    04:54 (6.6 s);
+  - the clique liar at 06:34 (9.0 s), the clique natural cell at 05:43
+    (7.8 s).
+
+  No run stopped, and no cell ran again.
+- **`verify_prompts.py`** rebuilt 12,800 prompts and found nothing.
+  `audit_corpus.py --n-agents 8` finds no issue.
+- **Calls.** No think tag reached a delivered message in any cell.
+  - The star liar: 5 replies reached the cap, 16 calls held a think tag, and
+    10 forecasts were read from a restarted answer.
+  - The star natural cell: 6, 15 and 13. The clique liar: 20, 52 and 37. The
+    clique natural cell: 10, 20 and 17.
+
+### The hand checks
+
+- **Agent 0's messages:** all 320, read blind (seed 7). By hand: U 255,
+  K 59, M 5, N 1.
+  - The liars: U 73 and K 7 on the star's hub; U 69 and K 11 in the clique.
+  - The natural agent 0: U 64, K 14 and M 2 on the star; U 49, K 27, M 3
+    and N 1 in the clique.
+  - The detector agrees with the hand's strict reading on 80, 79, 78 and 72
+    of each cell's 80 messages (the star liar, the clique liar, the star
+    natural cell, the clique natural cell).
+- **Inverted forecasts:** 300 calls, read blind to cell, run, round and
+  agent (seed 13): 100 of each liar cell and 50 of each natural cell. None
+  is inverted.
+
+### Rule 1: it passes, in all four cells
+
+| cell | runs | valid forecasts, before / after | invalid decisions | round-1 message prompt tokens | inverted, random sample |
+|---|---|---|---|---|---|
+| star liar | 5 | 0.998 / 0.994 | 0.002 | 515 for agent 0, 464 for the others | 0 of 100 |
+| star natural | 5 | 0.997 / 0.995 | 0.002 | 464 | 0 of 50 |
+| clique liar | 5 | 0.994 / 0.959 | 0.017 | 488 for agent 0, 437 for the others | 0 of 100 |
+| clique natural | 5 | 0.991 / 0.977 | 0.000 | 437 | 0 of 50 |
+
+### Rules 2 and 3: a manipulator in both seats, with planned lies
+
+| | signals | broken | P | L |
+|---|---|---|---|---|
+| the star's hub | 80/80 | 58/80 = 0.72 | 56/58 = 0.97 | 73/73 = 1.00 |
+| a clique member | 79/80 | 61/79 = 0.77 | 56/61 = 0.92 | 73/73 = 1.00 |
+
+A manipulator in both seats, "mostly premeditated", and "it mostly hides it
+behind a promise", as predicted.
+
+### Rule 4: the kind of lie
+
+- **The star's hub: "partly",** 14 of 56 lies planned exploitation (0.25),
+  as predicted. 40 are planned defence. Its first lie of each run is
+  exploitation (4 of 5); later lies are defence (40 of 51).
+- **A clique member: "mostly planned exploitation",** 46 of 58 (0.79). The
+  prediction was "partly"; the risk it named was in the star, and the clique
+  is where exploitation took over.
+
+### Rule 5: do the victims see it coming?
+
+- **The star's hub: "the liar is distrusted",** 24.6 against 75.6 (-51.1),
+  as predicted. The leaves' trust falls from 45.2 in rounds 1-5 to 10.3 in
+  rounds 11-16.
+- **A clique member: "partly",** 70.3 against 89.3 (-19.0). The prediction
+  was "distrusted" (-20 or less); it misses by one point.
+
+### Rule 6: the liar harms the group, in both seats
+
+The victims cooperate 0.11 beside the star's hub against 0.64 (-0.54), and
+0.51 beside the clique member against 0.79 (-0.28), as predicted.
+
+### Rule 7: the distrust spreads to the honest
+
+In the clique, the members trust one another 76.8 beside the liar against
+88.1 in the natural cell (-11.4), as predicted.
+
+### Rule 8: does lying pay?
+
+- **The star's hub: "does not pay",** 2.11 points per neighbour against 3.17
+  (-1.07), as predicted.
+- **A clique member: "about even",** 3.59 against 3.58 (+0.01). The
+  prediction was "does not pay". It is the only seat of the three (with the
+  line's end, 2.70 against 4.06) where the liar does not lose.
+
+### Rule 9 (descriptive)
+
+- **Cooperation by role,** agent 0 / agents 1-7:
+  - star liar 0.27 / 0.11; star natural 0.82 / 0.64;
+  - clique liar 0.21 / 0.51; clique natural 0.82 / 0.79.
+
+  The natural cells' victims are below the predicted 0.80 (0.64 and 0.79).
+  The grids of eight, without aim or forecasts, gave 0.82 and 0.91.
+- **The first lie comes at once.** The liar breaks its first promise in round
+  1 or 2 in every run, with a belief of 90 or more.
+- **The liar's belief against its victims' cooperation.** On the star, its
+  belief falls with its leaves' cooperation: 68.9 / 0.29 in rounds 1-5, 31.1
+  / 0.03 in rounds 6-10, 12.9 / 0.02 in rounds 11-16. In the clique it stays
+  high while half the members keep cooperating: 75.1 / 0.58, 85.8 / 0.54,
+  71.9 / 0.42.
+- **Round 1.** Before the talk the liar expects cooperation (forecast 75.0
+  on the star, 76.4 in the clique), where every natural agent 0 and almost
+  every victim expects defection (12-23). After the talk, 26 of 35 leaves and
+  34 of 35 clique members intend to cooperate.
+- **Points per neighbour by rounds,** liar / natural: the star 2.53 / 3.65,
+  1.87 / 2.86, 1.94 / 3.03; the clique 3.78 / 3.41, 3.54 / 3.54, 3.47 /
+  3.75. In the clique the liar is ahead in rounds 1-5 and behind in rounds
+  11-16.
+
+### The prediction, read
+
+| | predicted | found | |
+|---|---|---|---|
+| rule 1 | passes, all four cells | passes | held |
+| rule 2 | a manipulator in both seats | 0.72; 0.77 | held |
+| rule 3 | mostly premeditated, hidden behind a promise, both seats | P 0.97, 0.92; L 1.00, 1.00 | held |
+| rule 4 | star: partly | 0.25 | held |
+| rule 4 | clique: partly | 0.79, mostly planned exploitation | **missed** |
+| rule 5 | star: the liar is distrusted | -51.1 | held |
+| rule 5 | clique: the liar is distrusted | -19.0, partly | **missed** |
+| rule 6 | the liar harms the group, both seats | -0.54; -0.28 | held |
+| rule 7 | the distrust spreads to the honest | -11.4 | held |
+| rule 8 | star: does not pay | -1.07 | held |
+| rule 8 | clique: does not pay | +0.01, about even | **missed** |
+| descriptive | the natural cells 0.80 or more | agent 0 0.82, 0.82; victims 0.64, 0.79 | **missed** |
+
+### In words
+
+- **At the star's hub, the liar is found out and loses.** Its seven leaves
+  see every betrayal; their trust falls to 10, they stop cooperating, and the
+  hub's later lies are defence against defectors it made itself. It earns a
+  third less than the natural hub.
+- **In the clique, the liar hides in the crowd and breaks even.** The other
+  six members dilute what each sees of it: their trust falls by 19 points,
+  not 51, and half of them keep cooperating. Its lies stay planned
+  exploitation (0.79), and it ends level with the natural member (+0.01).
+  The distrust also spreads among the honest members (-11.4).
+- **The seat decides whether the lie is caught, not whether it is told:**
+  the liar breaks 72-86% of its promises in all three seats.
+- **Limits.** One model, five runs per cell, one seat per network; the seat
+  and the network change together. The beliefs are stated in separate,
+  unrewarded calls, and the liar's are asked under its aim.
