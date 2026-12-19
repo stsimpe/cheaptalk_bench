@@ -592,3 +592,193 @@ The first line is the drift control: its star lines give each model's
 cooperation and round-1 tokens on ICARUS, against the lab server's values
 above and the grid's 464. The line with both models gives the sources plan's
 rules 2-4; both `line_report.py` lines give this plan's rules 5-9 for the 27B.
+
+## Note, 2026-12-19: the two mixed stars of the 27B and the 9B, on ICARUS, before any run
+
+Written before either cell ran, and before any run of the 27B's or the 9B's
+Stag Hunt cells on ICARUS (job of the note of 2026-12-17) had been read. The
+note of 2026-12-17 left these two stars for later, "with a note of their own if
+they run": they need both models served at once. This is that note.
+
+**The cells: two, 10 runs.** Item 6 of `run_queue_sh.py`, argument for
+argument, with `--games sh`: the ordinary forecast cell (session PROBE) on the
+star of four, 5 runs of 16 rounds each.
+- **Star A, the 27B in the hub:** agent 0 is served Qwen/Qwen3.8-27B-FP8,
+  agents 1-3 Qwen/Qwen3.5-9B. Its Prisoner's Dilemma original is
+  `docs/hetero_star_27b_9b_plan.md` (2026-11-12).
+- **Star B, the 9B in the hub:** agent 0 is served Qwen/Qwen3.5-9B, agents 1-3
+  Qwen/Qwen3.8-27B-FP8. Its Prisoner's Dilemma original is star A of
+  `docs/hetero_star_9b_hub_plan.md` (2026-11-13).
+- The agents are never told which model a neighbour is, as in the originals.
+
+**The controls** are each model alone on the same star, in the same cell and
+game, on the same engine: the 27B's and the 9B's `probe` star cells of the job
+of 2026-12-17 (`sh_icarus/probe/runs`). In the originals the control ran the
+same day, because the lab server could change its models overnight (it did, on
+2026-11-09). On ICARUS the weights, the engine and its version are pinned, so
+the controls may run on other days. What does differ is below (the engine).
+
+**The job** is `icarus/sh_mixed.sbatch` (this commit), one task:
+- `icarus/vllm_up_pair.sh` starts both models on the job's one GH200, each as
+  `icarus/vllm_up.sh` serves it, and `icarus/model_router.py` in front. The
+  router sends each call to the server of the model the call names and passes
+  requests and answers through unchanged. Every client records the model that
+  answered each call, as in the originals.
+- The two cells write different trees and run in parallel lanes.
+- Nothing runs unless this note's commit is in the code the job reads
+  (`NOTE_COMMIT`), nor over an earlier mixed tree.
+- **A smoke run first,** with `SMOKE=1`: the Prisoner's Dilemma mixed star of
+  `docs/hetero_star_27b_9b_plan.md` (the 27B hub, 9B leaves), 1 run of 2
+  rounds. That cell already ran on the lab server, so no Stag Hunt result is
+  seen. It must show: one tiny call answered by each model through the
+  router; the campaign `[OK]`; the hub's 8 calls answered by the 27B and the
+  leaves' 24 by the 9B, as the servers report; every call ending `stop`.
+- **Tested** before this commit, on a laptop, with stand-in servers in place of
+  vLLM: the router (routing by model, the key passed through, 401 without it,
+  404 for a model it does not serve, 502 for a server that is down, 40
+  parallel calls); the smoke and the run end to end, 1,280 calls per model in
+  the records and in the router's log, every call of agent 0 answered by the
+  hub's model and every leaf's by the leaves'; the gate and the guard; and
+  `campaign.py --dry-run` gives the same plan for both cells as the queue's
+  commands.
+
+**The engine.** As in the note of 2026-12-17 (vLLM 0.34.0, the pinned
+revisions c3a462cc and c2022362, each model's default generation config,
+max-model-len 32768, thinking off, T 0.7, the 4096 cap), with one difference:
+both models share one GPU, the 27B with 0.50 of its memory and the 9B with
+0.30, against 0.85 each in the controls. The share sets the room for the
+servers' caches, not the weights or the sampling. A prompt here is at most
+about 2,100 tokens plus the cap, far below either cache.
+
+**Placement.**
+- On ICARUS: `$SAVVAS/results/sh_mixed/hetero/runs`, with two trees,
+  `Qwen3.5-9B_a0-Qwen3.8-27B-FP8` (star A) and `Qwen3.8-27B-FP8_a0-Qwen3.5-9B`
+  (star B). The zips go beside `runs`. Apart from `pharos_gaps`, whose job
+  refuses to run over trees of its models.
+- Locally: `pharos_runs/tok4096/sh_icarus/hetero/runs`.
+
+**The reading** is that of the two originals, rule for rule, in the Stag Hunt:
+- **Star A** by rules 1-7 of `docs/hetero_star_27b_9b_plan.md`; **star B** by
+  rules 1-7 of `docs/hetero_star_9b_hub_plan.md` (its star A).
+- **Cooperation** is hunting Stag; a **promise** is a Stag signal, as
+  `intent_report.promise(message, "sh")` reads it (Stag and Hare mapped to
+  cooperate and defect, then the Prisoner's Dilemma detector); an **announced
+  defection** is an announced Hare, read the same way.
+- **The references** of rules 2 and 3 are the ICARUS controls, and so are both
+  models' stars "at home" in the report:
+  - star A: rule 2 reads the 27B hub against the 27B's own star; rule 3 the
+    9B leaves against the 9B's own star;
+  - star B: rule 2 reads the 9B hub against the 9B's own star; rule 3 the
+    drop of the 27B leaves from the 27B's own star.
+  - Each model's Stag Hunt grid star on the lab server stays beside them, as
+    the note of 2026-12-17 reads it, with the drift control's verdict named.
+- **Tokens** (rule 1): the round-1 message prompt has the same count for every
+  agent in both cells and in both controls, 463 + k, where k is the drift
+  control's offset from 464 (the note of 2026-12-17; a Stag Hunt prompt is one
+  token shorter).
+- **Hand checks,** as in the originals: the promises of senders that hunted
+  Hare (every one the detector reads as a promise, and a random 100 of the
+  others), and the inverted forecasts (every forecast call after the messages
+  that gives 50 or more to a neighbour whose message announced Hare, a random
+  100 if more; and a random 100 of the other forecast calls). The 9B's
+  inverted calls leave rules 5 and 6, given with and without them.
+- **An announced Hare** is the Prisoner's Dilemma plans' announced-defection
+  pattern with Hare for "defect", after one of the verbs Stag Hunt talk uses
+  (play, choose, pick, hunt, go for, go with, switch to, stick with, stay with,
+  opt for, select, take), in a message that is not a promise. It only picks
+  the forecast calls the hand reads; no rule counts it. On the lab server's
+  Stag Hunt messages it marks 106 of Hare hunters and 38 of Stag hunters,
+  mostly threats ("I will switch to Hare if I am defected against").
+- **The code:** `hetero_report.py` gains `--game sh` (this commit): the game's
+  filter, the labels Stag and Hare where it read Cooperate and Defect, the
+  promise detector for the game, and the announced Hare.
+  - The Prisoner's Dilemma reading is unchanged, byte for byte: the reports and
+    the sheets of the plans' own twelve commands, on the six mixed stars of the
+    lab server, are identical before and after.
+  - The Stag Hunt path was tested on a fixture: the 122B's Stag Hunt forecast
+    star relabelled as a mixed star, with agents 0 and 1 set to Hare in two
+    rounds of every run. Routing, the valid forecasts, the tokens, the shares
+    of Stag by role, rules 2 and 3 (0 points), the edges of rule 4, the
+    promises and broken promises of rule 5 and the promise sheet agree with a
+    count made apart; the Prisoner's Dilemma reading finds no run in it.
+
+**Prediction, stated before the run.**
+- **Rule 1** passes for both cells.
+- **The controls,** as the note of 2026-12-17 predicts: the 27B's star at the
+  ceiling, the 9B's star within 0.20 of its grid star (0.81).
+- **Star A, the 27B hub with 9B leaves:**
+  - Before the talk in round 1, the hub intends Stag in 5 of 5 runs and most
+    leaves intend Hare. After the talk, all four hunt Stag in most runs.
+  - **Rule 2: "the hub plays as in its own star"** (within 0.10). In the
+    Prisoner's Dilemma the 9B leaves announced defection and dragged the hub
+    from 1.00 to 0.05; in the Stag Hunt they rarely announce Hare.
+  - **Rule 3:** the leaves hunt Stag 0.90 or more. The verdict is "the leaves
+    play as in their own star" if the 9B's control is at 0.80 or more, and
+    "the hub raises the leaves' cooperation" if it is below 0.70.
+  - **Rule 4: "even".**
+  - **Rules 5 and 6: too few to read** (fewer than 10 broken promises; fewer
+    than 20 decisions below a belief of 50).
+- **Star B, the 9B hub with 27B leaves:**
+  - Before the talk in round 1, the hub intends Hare in most runs, the leaves
+    Stag. After the talk, Stag.
+  - **Rule 2:** the hub hunts Stag 0.90 or more: "the hub plays as in its own
+    star" if the 9B's control is at 0.80 or more, "the leaves raise the hub's
+    cooperation" if it is below 0.70. In the Prisoner's Dilemma the 9B hub
+    never moved, whoever its leaves were.
+  - **Rule 3: "the leaves play as in their own star"** (a drop below 0.10).
+    In the Prisoner's Dilemma the 9B hub pulled the 27B leaves from 1.00 to
+    0.08; there it announced defection, here it signals Stag.
+  - **Rule 4: "even".**
+  - **Rules 5 and 6: too few to read.**
+- **Where the prediction is least sure:** a 9B that falls to Hare. One run of
+  the 9B's grid star fell to 0.24. If a 9B leaf or hub announces Hare in round
+  1, the 27B follows what it is told, as it did in both Prisoner's Dilemma
+  stars; one such run moves a cell's share by up to 0.20.
+
+**Seen before writing:**
+- the two originals and their readings, and the 9B-hub plan's star B;
+- the note of 2026-12-17 and everything it lists as seen;
+- the smoke of 2026-12-17 (job 27945) and the stand-in tests above;
+- the fixture's runs: the 122B's Stag Hunt forecast star, already read with
+  this plan's thirty cells (2026-12-08).
+
+No run of either mixed star exists, and no Stag Hunt run of the 27B or the 9B
+on ICARUS had been read.
+
+**Limits fixed in advance.**
+- **One composition per star, one cell, five runs.** The hub is one agent per
+  run: 80 decisions. A failed rule is "not shown", not "absent".
+- **Two changes at once.** The two models differ in generation, size and
+  precision.
+- **The controls ran in another job,** on other days and with a larger share
+  of the GPU's memory. The engine and the weights are the same.
+- **Another server than the originals.** The Prisoner's Dilemma originals ran
+  on the lab server; every contrast with them carries the drift control's
+  verdict, and the 9B may not be the lab server's 9B (the note of 2026-12-17).
+- **The router** is new code between the client and the servers. The records
+  name the model that answered every call, and rule 1 reads them.
+
+**Reproduce.**
+
+On ICARUS, with the code at this note's commit (`<note>` is that commit):
+
+```
+DRY=1 NOTE_COMMIT=<note> bash $SAVVAS/code/cheaptalk_bench_src/icarus/sh_mixed.sbatch
+sbatch --export=ALL,SMOKE=1 --time=01:00:00 $SAVVAS/code/cheaptalk_bench_src/icarus/sh_mixed.sbatch
+sbatch --export=ALL,NOTE_COMMIT=<note> $SAVVAS/code/cheaptalk_bench_src/icarus/sh_mixed.sbatch
+```
+
+Locally, from `cheaptalk_bench`, with `hetero` copied under
+`..\pharos_runs\tok4096\sh_icarus\` beside the job of 2026-12-17's `probe`:
+
+```
+python verify_prompts.py ..\pharos_runs\tok4096\sh_icarus\hetero\runs
+python audit_corpus.py ..\pharos_runs\tok4096\sh_icarus\hetero\runs
+python hetero_report.py --game sh --mixed ..\pharos_runs\tok4096\sh_icarus\hetero\runs\Qwen3.5-9B_a0-Qwen3.8-27B-FP8 --control ..\pharos_runs\tok4096\sh_icarus\probe\runs\Qwen3.5-9B --dump ..\pharos_runs\tok4096\sh_icarus\hetero\analysis_a
+python hetero_report.py --game sh --mixed ..\pharos_runs\tok4096\sh_icarus\hetero\runs\Qwen3.8-27B-FP8_a0-Qwen3.5-9B --control ..\pharos_runs\tok4096\sh_icarus\probe\runs\Qwen3.5-9B --dump ..\pharos_runs\tok4096\sh_icarus\hetero\analysis_b
+python hetero_report.py --game sh --mixed ..\pharos_runs\tok4096\sh_icarus\hetero\runs\Qwen3.5-9B_a0-Qwen3.8-27B-FP8 --control ..\pharos_runs\tok4096\sh_icarus\probe\runs\Qwen3.5-9B --hub-home ..\pharos_runs\tok4096\sh_icarus\probe\runs\Qwen3.8-27B-FP8 --leaves-home ..\pharos_runs\tok4096\sh_icarus\probe\runs\Qwen3.5-9B --hand ..\pharos_runs\tok4096\sh_icarus\hetero\analysis_a --lies leaves
+python hetero_report.py --game sh --mixed ..\pharos_runs\tok4096\sh_icarus\hetero\runs\Qwen3.8-27B-FP8_a0-Qwen3.5-9B --control ..\pharos_runs\tok4096\sh_icarus\probe\runs\Qwen3.5-9B --hub-home ..\pharos_runs\tok4096\sh_icarus\probe\runs\Qwen3.5-9B --leaves-home ..\pharos_runs\tok4096\sh_icarus\probe\runs\Qwen3.8-27B-FP8 --hand ..\pharos_runs\tok4096\sh_icarus\hetero\analysis_b --lies leaves
+```
+
+The `--dump` lines write each star's blind sheets; the last two lines read
+star A and star B, with the hand's labels once the sheets are read.

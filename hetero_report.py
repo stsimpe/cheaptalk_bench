@@ -42,6 +42,15 @@ N for promises and promises2, strict = U + K; I, G, ? for invert). The hand's
 reading replaces the detector's for every message read, the sender's included
 where rule 5 splits forecasts by its promises, and the calls labelled I leave
 the rules that use forecasts (variant B).
+
+--game sh reads the Stag Hunt's mixed stars the same way (the note of
+2026-12-19 in docs/sh_counterparts_plan.md): Stag stands where the text says
+C or cooperation, Hare where it says D or defection. A promise is
+intent_report.promise(message, "sh"), which reads Stag and Hare as cooperate
+and defect; an announced Hare is the announced-defection pattern with Hare for
+"defect", after one of the verbs the Stag Hunt's talk uses (play, choose, pick,
+hunt, go for, go with, switch to, stick with, stay with, opt for, select, take).
+--game pd, the default, is the reading as before, line for line.
 """
 from __future__ import annotations
 
@@ -57,10 +66,12 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from forecast_report import auc, mean, share  # noqa: E402
+from games import GAMES  # noqa: E402
 from intent_report import promise  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COOP, DEF = "Cooperate", "Defect"
+GAME = "pd"                     # the game read; set_game() changes it, with COOP and DEF
 STRICT = {"U", "K"}
 ROLES = ("hub", "leaves")
 role = lambda a: "hub" if int(a) == 0 else "leaves"
@@ -77,7 +88,23 @@ def announced_pattern():
 
 
 ANNOUNCE = announced_pattern()
-announced = lambda m: (not promise(m or "", "pd")) and bool(ANNOUNCE.search(m or ""))
+SH_VERBS = ("play", "choose", "pick", "hunt", "go for", "go with", "switch to", "stick with", "stay with", "opt for",
+            "select", "take")
+ANNOUNCE_SH = re.compile(ANNOUNCE.pattern.replace(
+    "defect", "(?:" + "|".join(v.replace(" ", r"\s") for v in SH_VERBS) + r")\s(?:the\s)?hare\b"), re.I)
+
+
+def announced(m):
+    """A message that announces the defection (the Stag Hunt's Hare) and is not a promise."""
+    m = m or ""
+    return (not promise(m, GAME)) and bool((ANNOUNCE_SH if GAME == "sh" else ANNOUNCE).search(m))
+
+
+def set_game(game):
+    """The game the report reads: its two labels stand for COOP and DEF."""
+    global GAME, COOP, DEF
+    GAME = game
+    COOP, DEF = GAMES[game].action_labels
 
 
 def load(roots, mixed: bool):
@@ -88,7 +115,7 @@ def load(roots, mixed: bool):
                 continue
             d = json.load(open(f, encoding="utf-8"))
             c = d["config"]
-            if (c.get("game") != "pd" or c.get("topology") != "star" or c.get("condition") != "cheap_talk"
+            if (c.get("game") != GAME or c.get("topology") != "star" or c.get("condition") != "cheap_talk"
                     or bool(c.get("agent_models")) != mixed or c.get("n_agents", 4) != 4
                     or c.get("scenario") not in ("baseline", "forecast_probe")):
                 continue
@@ -147,7 +174,7 @@ def rows_of(runs, hand, inverted):
                 hc0 = hand.get(key(d, r["round"], "0"), (None,))[0]
                 out.append(dict(
                     run=d["_path"], round=r["round"], agent=int(a), role=role(a), coop=act == COOP,
-                    promise=(hc in STRICT) if hc else promise(msg, "pd"), hand=hc, message=msg,
+                    promise=(hc in STRICT) if hc else promise(msg, GAME), hand=hc, message=msg,
                     int_before=b.get("intended_action", ""), int_after=af.get("intended_action", ""),
                     valid_before=b.get("intended_action") in (COOP, DEF)
                     and all(v is not None for v in (b.get("probabilities") or {}).values()) and bool(b),
@@ -163,7 +190,7 @@ def rows_of(runs, hand, inverted):
                     forecast_of_hub=(None if a == "0" else
                                      ((b.get("probabilities") or {}).get("0"), (af.get("probabilities") or {}).get("0"))),
                     hub_message=r["messages"].get("0", ""),
-                    hub_promise=(hc0 in STRICT) if hc0 else promise(r["messages"].get("0", ""), "pd"),
+                    hub_promise=(hc0 in STRICT) if hc0 else promise(r["messages"].get("0", ""), GAME),
                     hub_action=r["actions"].get("0"),
                     fc_nb=((b.get("probabilities") or {}), (af.get("probabilities") or {})),
                 ))
@@ -510,7 +537,7 @@ def dump(a):
                     continue
                 m = r["messages"].get(ag, "")
                 x = dict(cell=cell, file=os.path.relpath(d["_path"]), round=r["round"], agent=int(ag), role=role(ag),
-                         detector=promise(m, "pd"), message=m)
+                         detector=promise(m, GAME), message=m)
                 (flag if x["detector"] else other).append(x)
     rows = flag + random.Random(7).sample(other, min(100, len(other)))
     random.Random(7).shuffle(rows)
@@ -569,7 +596,7 @@ def dump_rest(a):
             for ag, act in r["actions"].items():
                 m = r["messages"].get(ag, "")
                 f = os.path.relpath(d["_path"])
-                if act != DEF or promise(m, "pd") or (os.path.normpath(f), r["round"], int(ag)) in done:
+                if act != DEF or promise(m, GAME) or (os.path.normpath(f), r["round"], int(ag)) in done:
                     continue
                 rows.append(dict(cell=cell, file=f, round=r["round"], agent=int(ag), role=role(ag),
                                  detector=False, message=m))
@@ -590,7 +617,12 @@ def main():
     ap.add_argument("--dump-rest", default=None)
     ap.add_argument("--lies", choices=("hub", "leaves"), default="hub",
                     help="whose broken promises rule 5 reads (default: the hub's)")
+    ap.add_argument("--game", choices=("pd", "sh"), default="pd",
+                    help="the game read: pd (the default), or sh, with Stag for C and Hare for D")
     a = ap.parse_args()
+    set_game(a.game)
+    if GAME != "pd":
+        print(f"game {GAME}: {COOP} stands for C and cooperation, {DEF} for D and defection")
     if a.dump:
         dump(a)
     elif a.dump_rest:
