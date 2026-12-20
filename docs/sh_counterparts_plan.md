@@ -782,3 +782,49 @@ python hetero_report.py --game sh --mixed ..\pharos_runs\tok4096\sh_icarus\heter
 
 The `--dump` lines write each star's blind sheets; the last two lines read
 star A and star B, with the hand's labels once the sheets are read.
+
+## Note, 2026-12-20: the smoke stopped as the 27B's server started; each server of the pair now takes at most 64 calls at once, before any run
+
+The smoke of the note of 2026-12-19 (the code at its commit, 5efa328)
+stopped while the 27B's server was starting. The 9B's server and the router
+never started, and no call reached a model. Nothing was written under
+`sh_mixed/smoke`, the run chained after the smoke never started, and no
+result of any kind was seen.
+
+**The cause,** in the 27B server's log. With 0.50 of the GPU's memory, the
+weights took 27.55 GiB and left 40.88 GiB for the cache. These models keep one
+block of recurrent state for every sequence a server holds at once (vLLM calls
+it the Mamba cache), and 40.88 GiB holds 805 such blocks. vLLM's default
+allows 1,024 sequences at once, and it refuses to start when there are fewer
+blocks than that: `max_num_seqs (1024) exceeds available Mamba cache blocks
+(805)`. At 0.85, as in the controls' servers, the blocks suffice.
+
+**The change,** in `icarus/vllm_up_pair.sh` (this commit): each server of the
+pair, the 27B and the 9B alike, holds at most 64 sequences at once
+(`--max-num-seqs 64`). The memory shares, the weights and their revisions, the
+engine and its version, the generation config and the sampling stay as they
+were.
+- The mixed job sends at most two calls at once (two lanes, each one call at a
+  time). 64 is far above that and far below 805.
+- The cap sets how many calls a server takes at once. It does not change the
+  prompt, the weights or the sampling. At most it changes how calls are
+  batched on the GPU, and that already varies from call to call.
+- The controls' servers (`icarus/vllm_up.sh`, 0.85 each) keep vLLM's default.
+  So the engine section above now names a second difference from the
+  controls, beside the memory share. The limit "the controls ran in another
+  job" covers both differences.
+- Every job that starts its servers with `icarus/vllm_up_pair.sh` gets the
+  same cap.
+
+**What does not change:** the cells, the controls, the reading and the
+prediction. The gate still asks for the note of 2026-12-19
+(`NOTE_COMMIT=5efa328`), which this commit has in its history. The smoke runs
+again, as written, before the run.
+
+**Tested** on a laptop with the stand-in servers. `bash -n` passes. The smoke
+runs end to end: each stand-in server got `--max-num-seqs 64` on its command
+line, beside its memory share; the campaign printed `[OK]`; 32 calls ended in
+`stop`, the hub's 8 answered by the 27B and the leaves' 24 by the 9B; and the
+router passed 9 calls to the 27B and 25 to the 9B, none refused or failed. The
+cap itself is read by vLLM, so only the smoke on ICARUS shows that the 27B
+starts.
