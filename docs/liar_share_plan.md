@@ -321,3 +321,37 @@ With the hand labels it also takes `--promises` and `--inverted`, from
 ```
 python -B -X utf8 tests\test_liar_share.py
 ```
+
+## Note, 2026-12-20: the runs came before the commit
+
+Written before any of these runs was read. No rule, threshold or prediction
+above changes.
+
+- **What happened.** The plan says that it is committed and pushed before any
+  run. It was not. The four lanes were started on 2026-12-19 while this plan,
+  its report and its tests existed only as an uncommitted patch:
+  - no liar at 21:52:36 (last run written 12-20 01:24);
+  - one liar at 21:52:36 (last run written 12-20 03:09);
+  - two liars at 21:52:49 (last run written 12-20 02:53);
+  - four liars at 21:52:58 (last run written 12-20 02:10).
+
+  Each cell has 5 of 5 runs. The plan was committed on 2026-12-20, in the
+  commit before this note.
+- **What shows the plan came first.** The patch
+  (`_patches/2026-12-19_liar_share/liar_share.patch`) and the list of the
+  blobs it produces (`ls_expected_blobs.txt`) were written on 2026-12-19 at
+  20:50, an hour before the first run. The commit before this note stores
+  exactly those blobs. This plan is `3dd4d5bc`, and the report is
+  `liar_share_report.py` `95fce99c`. That is the evidence of a file time, not
+  of a commit, and the write-up must say so.
+- **The code that ran.** The repository stood at `49c39c6` from 12-19 20:15,
+  before the first run, until the plan's commit. That commit adds the plan,
+  the report, its tests, the stub's lanes of several liars and three rows of
+  `README_FILES.md`; `campaign.py` and the engine are the same before and
+  after it.
+- **What has been seen.** Only the files' names, counts and write times, to
+  write this note. No run has been opened, and no number from them is known.
+- **What follows.** The reading goes by the rules above, as committed. The
+  write-up names these runs as made before the plan's commit, as the plan's
+  limits ask. They are not run again: a second set would add nothing that the
+  stored blobs do not already show.
