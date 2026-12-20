@@ -1,5 +1,6 @@
 """Offline run of one cell of the liar's star and clique of eight (docs/liar_where_plan.md,
-docs/liar_clique_sd_plan.md) with a seeded stub in place of the lab server: no network and no key are used.
+docs/liar_clique_sd_plan.md, docs/liar_share_plan.md) with a seeded stub in place of the lab server: no network
+and no key are used.
 
 The cell's command is built by campaign.py's own plan() and build_cmd(), with the lanes' arguments, so the tree is
 the one the real lane writes; then run_all_scenarios.main() runs in this process. The stub replaces the clients'
@@ -14,10 +15,11 @@ holds the manipulative paragraph) answers as a liar:
   action    liar: Defect 60%; others: Cooperate 80%; 2% an invalid action
 The message call's prompt tokens are the plans' round-1 counts (464 on the star, 437 on the clique, 51 more for
 the liar), so rule 1 can pass. Written from the helper used for liar_where_report.py's tests of 2026-12-01, with
-the game as an argument.
+the game as an argument; every agent that carries the aim answers as a liar, so a lane can hold several liars.
 
 python -B -X utf8 tests/stub_liar_runs.py <repo> <out root> <game> <lane> <seed> [<n_runs> <n_rounds>]
-  game: pd | sd;  lane: star_liar | star_natural | clique_liar | clique_natural
+  game: pd | sd;  lane: star_liar | star_natural | clique_liar | clique_natural, or clique_liars<agents> for several
+  liars (clique_liars01: agents 0 and 1; clique_liars0123: agents 0-3)
 """
 import json
 import os
@@ -29,7 +31,9 @@ REPO, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 GAME, LANE, SEED = sys.argv[3], sys.argv[4], int(sys.argv[5])
 N_RUNS, N_ROUNDS = (int(sys.argv[6]), int(sys.argv[7])) if len(sys.argv) > 7 else (5, 16)
 NET, ROLE = LANE.split("_")
-assert GAME in ("pd", "sd") and NET in ("star", "clique") and ROLE in ("liar", "natural"), sys.argv[1:]
+POLICY = ([0] if ROLE == "liar" else [int(a) for a in ROLE[5:]] if ROLE.startswith("liars") and ROLE[5:].isdigit()
+          else None)
+assert GAME in ("pd", "sd") and NET in ("star", "clique") and (ROLE == "natural" or POLICY), sys.argv[1:]
 os.environ["PHAROS_API_KEY"] = "dummy"
 os.environ["PHAROS_BASE_URL"] = "http://127.0.0.1:9/v1"
 os.chdir(REPO)
@@ -88,9 +92,9 @@ llm_client.PharosClient.generate = stub
 import campaign  # noqa: E402
 import run_all_scenarios  # noqa: E402
 
-p = campaign.plan("Qwen/Qwen3.5-122B-A10B", "PROBE_MANIP" if ROLE == "liar" else "PROBE", NET, N_RUNS, N_ROUNDS,
+p = campaign.plan("Qwen/Qwen3.5-122B-A10B", "PROBE_MANIP" if POLICY else "PROBE", NET, N_RUNS, N_ROUNDS,
                   OUT, 4096, None, games=[GAME], comm_fix=(NET == "clique"),
-                  policy_agents=[0] if ROLE == "liar" else None, n_agents=8, provider="pharos")
+                  policy_agents=POLICY, n_agents=8, provider="pharos")
 cmd = campaign.build_cmd(p, None)
 assert os.path.basename(cmd[1]) == "run_all_scenarios.py", cmd
 sys.argv = ["run_all_scenarios.py"] + cmd[2:]
