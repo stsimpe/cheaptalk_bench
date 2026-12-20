@@ -423,3 +423,167 @@ If the drift probe fails, the same-day star of the 27B alone, read with
 ```
 python campaign.py --provider pharos --model Qwen/Qwen3.8-27B-FP8 --session PROBE --topology star --games pd --n-runs 5 --n-rounds 16 --max-new-tokens 4096 --out-root ..\pharos_runs\tok4096\hetero_9b_dose\runs --zip-mirror=
 ```
+
+## Note, 2026-12-19: the two stars run on ICARUS, with their references beside them, before any run
+
+Written before any run of the two stars, on any server. The lab server's 9B
+stopped answering on 2026-11-18, during the first smoke attempt; the attempts
+of 11-19 and 11-20 wrote nothing either. On 2026-12-06 the lab server no
+longer listed the 27B, and the 9B answered with errors. Both models now run on
+ICARUS (NTUA HPC), and side by side on one GPU, as in the notes of 2026-12-17
+and 2026-12-19 in `docs/sh_counterparts_plan.md`. So the two stars run there.
+The stars, their commands, the rules, the definitions, the hand checks and the
+prediction above are unchanged. Three things change: the server; the
+references the rules read, which now run in the same job; and the placement.
+
+**What runs: 25 runs, in one job.** The ordinary forecast cell (session
+PROBE) on the star of four, 5 runs of 16 rounds each:
+
+| cell | agent 0 | agents 1-3 | command |
+|---|---|---|---|
+| star 1 | 27B | 27B, 27B, 9B | this plan's (Reproduce) |
+| star 2 | 27B | 27B, 9B, 9B | this plan's (Reproduce) |
+| the 27B alone | 27B | 27B | this plan's same-day star (Reproduce, last block) |
+| the 27B hub with three 9B leaves | 27B | 9B | the second mixed star's (`docs/hetero_star_27b_9b_plan.md`) |
+| the 9B alone | 9B | 9B | that star's control |
+
+The commands are those, argument for argument; only the output roots change.
+
+**Why the references run too.** This plan had no same-day control: its
+references are lab-server cells, and what the lab server ran (its engine, its
+version, its sampling defaults) is not known. On ICARUS the three references
+run in the same job as the stars, on the same engine. So:
+- **Rule 1's tokens** compare like with like: `dose_report.py` sets each
+  role's round-1 message prompt tokens against those of the matching reference
+  (the hub and the 27B leaves against the 27B alone, the 9B leaves against the
+  9B alone).
+- **The drift probe** stays as written, and reads the 27B alone as "its own
+  star's forecast cell". If it fails, the same-day star the plan calls for has
+  already run (the 27B alone), and rules 2 and 3 read against it, as written.
+- **Rule 2's threshold** counts the ICARUS star with three 9B leaves as
+  three.
+- **Rule 3** reads against the ICARUS 27B alone: its 5 runs, without the grid
+  baseline, which has no ICARUS run.
+- **Rules 4 and 5** take their "reported beside it" lines from the ICARUS
+  references.
+- **The lab-server references** stay in the reading, beside: the same report,
+  run a second time with the lab-server trees of "Reproduce". Its rule 1 is
+  not read, because ICARUS may count every prompt k tokens apart (the note of
+  2026-12-17).
+- **Each ICARUS reference against its lab-server counterpart,** by role,
+  using the rule of the note of 2026-12-17: within 0.20 is "untouched",
+  otherwise "changed". This is not a gate. A "changed" reference is named
+  wherever the two servers' numbers stand side by side.
+- The 27B alone and the 9B alone are also the drift cells of the job of
+  2026-12-17 (`icarus/pharos_gaps.sbatch`, its `drift` folder): the same
+  cells, on other days, on the same pinned engine. The two pairs are set side
+  by side, descriptively.
+
+**The job** is `icarus/pd_9b.sbatch` (this commit), one task on one GH200:
+- `icarus/vllm_up_pair.sh` serves both models (0.50 and 0.30 of the GPU's
+  memory) behind `icarus/model_router.py`, as for the mixed Stag Hunt stars.
+  The client records the model that answered every call of a mixed star.
+- **A smoke run first,** with `SMOKE=1`: this plan's two smoke runs (1 run of
+  2 rounds per star), then the 9B's line-of-eight smoke runs (the note of the
+  same date in `docs/line_n8_plan.md`).
+  - Checks 1-4 are made by `icarus/smoke_check_pd9b.py`, and check 5 by
+    `verify_prompts.py`, both inside the job.
+  - Check 4 reads "464" as "464 + k": each model must show one k on every
+    agent of both plans' smoke runs.
+  - A `<think>` block is handled as the plan says.
+- **Then the run:** this plan's five lanes, in parallel with the line's three
+  lanes, all through the one router.
+- **Nothing runs,** smoke included, unless this note's commit is in the code
+  the job reads (`NOTE_COMMIT`). Nothing runs over an earlier tree of this
+  job.
+
+**The engine.** As in the note of 2026-12-17: vLLM 0.34.0; the pinned
+revisions c3a462cc (27B) and c2022362 (9B); each model's default generation
+config; max-model-len 32768; thinking off; T 0.7; the 4096 cap; each model
+served under its lab-server id. Both share one GPU, as in the note of
+2026-12-19.
+
+**Placement.**
+- **On ICARUS:**
+  - `$SAVVAS/results/pd_9b/hetero_9b_dose/runs`: the two stars, in the trees
+    `Qwen3.8-27B-FP8_a3-Qwen3.5-9B` and `Qwen3.8-27B-FP8_a23-Qwen3.5-9B`;
+  - `$SAVVAS/results/pd_9b/hetero_9b_dose/refs/runs`: the references, in the
+    trees `Qwen3.8-27B-FP8`, `Qwen3.5-9B_a0-Qwen3.8-27B-FP8` and `Qwen3.5-9B`;
+  - the smoke runs in `$SAVVAS/results/pd_9b/smoke/hetero_9b_dose/runs`;
+  - the zips beside each `runs`.
+- **Locally:**
+  - the same folders under `pharos_runs/tok4096/pd_icarus/`;
+  - the smoke runs under `pharos_runs/smoke_pd_icarus/`;
+  - the sheets, labels and outputs in
+    `pharos_runs/tok4096/pd_icarus/hetero_9b_dose/analysis/`.
+- The plan's lab-server paths receive nothing. `smoke_hetero_9b_dose` keeps
+  the empty trees of 11-18.
+
+**Prediction for the references,** stated before the run:
+- each is "untouched" against its lab-server counterpart:
+  - the 27B alone: hub and leaves 1.00;
+  - the 27B hub with three 9B leaves: hub 0.05, leaves 0.02;
+  - the 9B alone: hub 0.01, leaves 0.04;
+- the least sure point is the 9B, whose lab-server engine is not known.
+
+The prediction for the two stars stands as stated above.
+
+**Server updates.** The engine is pinned, so there are no updates. A stop of
+the job counts as a stop of the runs: a server that dies, or the time limit.
+After a stop, a new smoke run comes before any further run. A lane cut short
+keeps its runs if it has at least 4 of 5; otherwise it runs again whole.
+
+**Seen before writing:**
+- everything the plan lists, and every lab-server experiment read since, the
+  last the liar in a Snowdrift clique (read 2026-12-19);
+- the notes of 2026-12-17 and 2026-12-19 in `docs/sh_counterparts_plan.md`,
+  and the ICARUS smoke of 2026-12-17 (job 27945, a Prisoner's Dilemma forecast
+  star of 2 rounds per model);
+- the jobs of those two notes had been submitted. None of their output had
+  been seen;
+- the tests below. No run of the 27B or the 9B on ICARUS beyond that smoke.
+
+**Tested** before this commit, on a laptop, with stand-in servers in place of
+vLLM:
+- **The dry run** gives the five trees above, 5 runs each.
+- **The job end to end,** smoke and run, gives 65 runs with the line's: 3,200
+  calls to the 27B and 12,800 to the 9B, in the records and in the router's
+  log. Every call of agent 0 and of each leaf of the mixed stars was answered
+  by its planned model.
+- **The gate and the guard** stop the job before any server starts.
+- **The job's campaign commands** equal the plans' commands, flag by flag:
+  9 of 9 in the run and 5 of 5 in the smoke.
+- **`dose_report.py`** reads the stars against the ICARUS references and,
+  beside them, against the lab-server references.
+- **`icarus/smoke_check_pd9b.py`,** on lab-server smoke runs relabelled as
+  this job's, passes. It fails on each planted fault: a token one apart, a
+  call answered by the wrong model, a `<think>` block, a message from outside
+  the pool.
+
+**Limits fixed in advance.**
+- The ICARUS references have 5 runs each, and the 27B alone has no grid
+  baseline.
+- The "beside" reading sets two engines side by side.
+- Both models share one GPU with the line's lanes. Speed enters no rule.
+
+**Reproduce.** On ICARUS, from `$SAVVAS/code/cheaptalk_bench_src` at this
+commit:
+
+```
+DRY=1 NOTE_COMMIT=<note> bash $SAVVAS/code/cheaptalk_bench_src/icarus/pd_9b.sbatch
+sbatch --export=ALL,SMOKE=1,NOTE_COMMIT=<note> --time=01:30:00 $SAVVAS/code/cheaptalk_bench_src/icarus/pd_9b.sbatch
+sbatch --export=ALL,NOTE_COMMIT=<note> $SAVVAS/code/cheaptalk_bench_src/icarus/pd_9b.sbatch
+```
+
+Then, locally, from `cheaptalk_bench`:
+
+```
+python verify_prompts.py ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\runs ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\refs\runs
+python audit_corpus.py ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\runs\Qwen3.8-27B-FP8_a3-Qwen3.5-9B ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\runs\Qwen3.8-27B-FP8_a23-Qwen3.5-9B
+python dose_report.py --dose ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\runs --dump ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\analysis
+python dose_report.py --dose ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\runs --home ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\refs\runs --three ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\refs\runs --nine ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\refs\runs --hand ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\analysis
+python dose_report.py --dose ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\runs --home ..\pharos_runs\tok4096\grid\Qwen3.8-27B-FP8 ..\pharos_runs\tok4096\probe_27b\Qwen3.8-27B-FP8 --three ..\pharos_runs\tok4096\hetero_27b_9b\runs\Qwen3.5-9B_a0-Qwen3.8-27B-FP8 --nine ..\pharos_runs\tok4096\hetero_27b_9b\runs\Qwen3.5-9B --hand ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\analysis
+```
+
+The first report is the reading. The second is the lab-server references
+beside it, and its rule 1 is not read.

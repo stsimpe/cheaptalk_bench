@@ -580,3 +580,115 @@ the line of six did.
 - **Limits.** Two models, five runs per cell, one source position. The 9B
   did not run. The 122B's two lengths ran three weeks apart, across the
   server's update of 11-09.
+
+## Note, 2026-12-19: the 9B's line of eight runs on ICARUS, before any run of it
+
+Written before any run of the 9B on a line of eight, on any server. The plan
+says the 9B "runs when the server serves it again", under the same name, after
+its own smoke runs, and not under this plan if the lab says the model changed.
+The lab server never served it again: it failed from 2026-11-18, and on
+2026-12-06 it still answered with errors. This note moves the 9B's 40 runs to
+ICARUS (NTUA HPC). The cells, the commands, the rules and the prediction
+above are unchanged.
+
+**The same name.**
+- On ICARUS the 9B is served under its lab-server id, `Qwen/Qwen3.5-9B`, by
+  vLLM 0.34.0. The weights are the public ones, pinned to revision c2022362
+  (the note of 2026-12-17 in `docs/sh_counterparts_plan.md`).
+- Nobody said the model changed. Whether the lab server ran these weights,
+  and with which engine, is not known. This note decides, before any run:
+  the 9B runs under this plan, and is read on its own, as the plan says.
+- No rule sets the 9B's line against a cell of another server. It is read
+  alone: rule 1, its margins for rules 2-4 without a verdict, and rules 5-9.
+- The server enters in two places only:
+  - its pools, written by the lab server's 9B in its grid (2026-11-06/07):
+    cooperative 61 messages (03b8c85a83bc), hostile 252 (b061cfb32f97);
+  - the prediction, which rests on its lab-server ring (0.05).
+- **The engine is measured** by the 9B alone in the Prisoner's Dilemma
+  forecast cell on the star. That cell runs in this job, as a reference of
+  `docs/hetero_star_9b_dose_plan.md` (its note of the same date), and in the
+  job of the note of 2026-12-17, as its drift control. It is read against
+  the lab server's 0.05 (2026-11-09) and 0.04 (its leaves, 2026-11-12):
+  - within 0.20 is "untouched", otherwise "changed";
+  - not a gate; a "changed" verdict is named in the reading.
+
+**What runs.** The plan's commands for the 9B: those of "Reproduce" with the
+9B's id, argument for argument, the output roots aside.
+- **The smoke runs first:** the plan's three smoke commands, 1 run of 2
+  rounds per cell.
+- **Then three lanes,** 40 runs and 9,600 calls in all:
+  - `src1`: the natural line, `source_cc`, `source_hc`, 15 runs;
+  - `src2`: `source_cd`, `source_hd`, 10 runs;
+  - `llm`: session B, then MANIP, 15 runs.
+- They run in `icarus/pd_9b.sbatch` (this commit), in parallel with the dose
+  plan's five lanes, through one router, on one GH200. Nothing runs, the smoke
+  included, unless this note's commit is in the code the job reads
+  (`NOTE_COMMIT`).
+
+**The smoke checks** are the plan's five:
+- Checks 1-4 are made by `icarus/smoke_check_pd9b.py`, and check 5 by
+  `verify_prompts.py`, both inside the job.
+- **Check 4 reads the tokens as "460 + k"** (a framed agent 0: 508, 512 and
+  511 + k). Here k is the 9B's one offset, the same for every 9B agent of both
+  plans' smoke runs. It equals the offset of the dose stars' 9B leaves, whose
+  prompt had 464 tokens on the lab server.
+- **Rule 1's token item** reads the same way.
+
+**Placement.**
+- **On ICARUS:**
+  - `$SAVVAS/results/pd_9b/line_n8/src1/runs`, `.../src2/runs` and
+    `.../llm/runs`, in the plan's trees `Qwen3.5-9B_line_n8_commfix_cheaptalk`
+    and `Qwen3.5-9B_line_n8_commfix_agents0`;
+  - the smoke runs in `$SAVVAS/results/pd_9b/smoke/line_n8/src/runs` and
+    `.../llm/runs`.
+- **Locally:**
+  - the same folders under `pharos_runs/tok4096/pd_icarus/`;
+  - the smoke runs under `pharos_runs/smoke_pd_icarus/`;
+  - the outputs in `pharos_runs/tok4096/pd_icarus/line_n8/analysis/`.
+- They are never put in `tok4096/line_n8`, which holds the lab server's two
+  models.
+
+**The reading:**
+- `verify_prompts.py` and `audit_corpus.py --n-agents 8` on the three trees;
+- `line_report.py --models Qwen3.5-9B` on the three ICARUS roots, without
+  `--one-model`, so rules 2-4 give margins only, as the plan says.
+- The write-up may set the 9B beside the 27B and the 122B (lab server,
+  2026-11-21) descriptively, naming both servers. It never pools them.
+
+**Prediction:**
+- The plan's, unchanged: the 9B's natural line stays below 0.20 at every
+  distance; the manipulation check passes; the 9B gains nothing by
+  manipulating (its manipulator's points per round are not above its natural
+  agent 0's).
+- Added here: rule 1 passes.
+
+**Seen before writing:**
+- the results above (the 27B and the 122B, read on 2026-11-25);
+- everything the dose plan's note of the same date lists as seen;
+- no run of the 9B on a line, on any server.
+
+**Tested** before this commit, on a laptop, with stand-in servers in place of
+vLLM (the dose plan's note gives the whole list):
+- **The job's line commands** equal the plan's, flag by flag: 4 of 4 in the
+  run and 3 of 3 in the smoke.
+- **The counts:** the three lanes write 15, 10 and 15 runs, with 3,520, 2,240
+  and 3,840 calls.
+- **The reading tools work on those runs:** `line_report.py --models
+  Qwen3.5-9B` reads them, and so do `verify_prompts.py` and `audit_corpus.py`.
+
+**Limits fixed in advance.**
+- **The engine.** The 9B on ICARUS may not be the 9B the lab server served.
+  The drift cell measures this, and it gates nothing.
+- **Each model reads its own words.** That holds only if the two servers
+  serve the same model, since the pools were written on the lab server.
+- **Two servers and two periods.** The two models of the results above ran on
+  the lab server on 2026-11-21. The 9B runs on ICARUS a month later.
+
+**Reproduce.** The job's commands are in the dose plan's note of the same
+date (one job runs both). Then, locally, from `cheaptalk_bench`:
+
+```
+python verify_prompts.py ..\pharos_runs\tok4096\pd_icarus\line_n8\src1\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\src2\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\llm\runs
+python audit_corpus.py --n-agents 8 ..\pharos_runs\tok4096\pd_icarus\line_n8\src1\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\src2\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\llm\runs
+python line_report.py --models Qwen3.5-9B --roots ..\pharos_runs\tok4096\pd_icarus\line_n8\src1\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\src2\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\llm\runs
+```
