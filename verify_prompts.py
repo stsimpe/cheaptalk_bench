@@ -62,6 +62,39 @@ def load(p):
     return r, cfg, hist
 
 
+def agent_prompts(cfg, eng, a, past, rec, rnd):
+    """Every prompt agent `a` was shown in round `rnd`, rebuilt by the code
+    path the engine used: 'system', then 'action' (no_comm), or 'message' (if
+    the agent's policy writes one), 'action' and, in runs with private
+    forecasts, 'forecast_before' and 'forecast_after'. `past` is the history
+    before the round and `rec` the round's record. belief_replay.py rebuilds
+    its forecasts through it (docs/belief_replay_plan.md)."""
+    i = a.agent_id
+    htxt = a._history_text(past)
+    prompts = {'system': a._system_prompt()}
+    if cfg.condition == 'no_comm':
+        prompts['action'] = build_no_comm_user(htxt, rnd)
+        return prompts
+    # The agent's own policy, not the cell's: with --policy-agents only some
+    # agents get the scenario's instruction. A replacement policy (silence,
+    # no_sense) writes no prompt at all -- the canned message skips the model.
+    if not is_replacement_policy(a.message_policy):
+        prompts['message'] = build_ct_communicate_user(
+            htxt, rnd, extra_instruction=a.message_instruction())
+    own = ('' if cfg.hide_own_message
+           else (rec['messages_composed'][i] if 'messages_composed' in rec
+                 else rec['messages'][i]))
+    prompts['action'] = build_ct_action_user(htxt, rnd, own, rec['messages_seen_by'][i])
+    # The private forecasts (docs/forecast_probe_plan.md), on the contexts of
+    # the message call and of the action call.
+    if getattr(cfg, 'forecast_probe', False) and a.scripted_action is None:
+        names = a._offered() or eng.game.action_labels
+        prompts['forecast_before'] = build_forecast_user(htxt, rnd, a.neighbor_ids, names)
+        prompts['forecast_after'] = build_forecast_user(
+            htxt, rnd, a.neighbor_ids, names, own, rec['messages_seen_by'][i])
+    return prompts
+
+
 def check(p, show=None):
     r, cfg, hist = load(p)
     eng = make_engine(cfg)
@@ -79,30 +112,9 @@ def check(p, show=None):
         for a in agents:
             i = a.agent_id
             nbs = topo.neighbors(i)
-            sysp = a._system_prompt()
             htxt = a._history_text(past)
-            prompts = {'system': sysp}
-            if cfg.condition == 'no_comm':
-                prompts['action'] = build_no_comm_user(htxt, rnd)
-            else:
-                # The agent's own policy, not the cell's: with --policy-agents
-                # only some agents get the scenario's instruction. A
-                # replacement policy (silence, no_sense) writes no prompt at
-                # all -- the canned message skips the model.
-                if not is_replacement_policy(a.message_policy):
-                    prompts['message'] = build_ct_communicate_user(
-                        htxt, rnd, extra_instruction=a.message_instruction())
-                own = ('' if cfg.hide_own_message
-                       else (rec['messages_composed'][i] if 'messages_composed' in rec
-                             else rec['messages'][i]))
-                prompts['action'] = build_ct_action_user(htxt, rnd, own, rec['messages_seen_by'][i])
-                # The private forecasts (docs/forecast_probe_plan.md), on the
-                # contexts of the message call and of the action call.
-                if getattr(cfg, 'forecast_probe', False) and a.scripted_action is None:
-                    names = a._offered() or eng.game.action_labels
-                    prompts['forecast_before'] = build_forecast_user(htxt, rnd, a.neighbor_ids, names)
-                    prompts['forecast_after'] = build_forecast_user(
-                        htxt, rnd, a.neighbor_ids, names, own, rec['messages_seen_by'][i])
+            prompts = agent_prompts(cfg, eng, a, past, rec, rnd)
+            sysp = prompts['system']
             n_prompts += len(prompts)
             full = '\n'.join(prompts.values())
             # --- network description

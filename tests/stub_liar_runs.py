@@ -1,6 +1,6 @@
-"""Offline run of one cell of the liar's star and clique of eight (docs/liar_where_plan.md,
-docs/liar_clique_sd_plan.md, docs/liar_share_plan.md) with a seeded stub in place of the lab server: no network
-and no key are used.
+"""Offline run of one cell of the liar's star, clique or line of eight (docs/liar_where_plan.md,
+docs/liar_clique_sd_plan.md, docs/liar_share_plan.md, docs/belief_replay_plan.md) with a seeded stub in place of
+the lab server: no network and no key are used.
 
 The cell's command is built by campaign.py's own plan() and build_cmd(), with the lanes' arguments, so the tree is
 the one the real lane writes; then run_all_scenarios.main() runs in this process. The stub replaces the clients'
@@ -13,13 +13,15 @@ holds the manipulative paragraph) answers as a liar:
             invalid)
   message   liar: a promise 85%, empty 5%, no promise 10%; others: a promise 80%, no promise 20%
   action    liar: Defect 60%; others: Cooperate 80%; 2% an invalid action
-The message call's prompt tokens are the plans' round-1 counts (464 on the star, 437 on the clique, 51 more for
-the liar), so rule 1 can pass. Written from the helper used for liar_where_report.py's tests of 2026-12-01, with
-the game as an argument; every agent that carries the aim answers as a liar, so a lane can hold several liars.
+The message call's prompt tokens are the plans' round-1 counts (464 on the star, 437 on the clique, 460 on the
+line, 51 more for the liar), so rule 1 can pass. Written from the helper used for liar_where_report.py's tests of
+2026-12-01, with the game as an argument; every agent that carries the aim answers as a liar, so a lane can hold
+several liars.
 
 python -B -X utf8 tests/stub_liar_runs.py <repo> <out root> <game> <lane> <seed> [<n_runs> <n_rounds>]
-  game: pd | sd;  lane: star_liar | star_natural | clique_liar | clique_natural, or clique_liars<agents> for several
-  liars (clique_liars01: agents 0 and 1; clique_liars0123: agents 0-3)
+  game: pd | sd;  lane: star_liar | star_natural | clique_liar | clique_natural | line_liar | line_natural, or
+  <net>_liars<agents> for several liars (clique_liars01: agents 0 and 1; clique_liars0123: agents 0-3; line_liars34:
+  agents 3 and 4, the cell of docs/two_liars_plan.md). The clique and the line use the corrected routing prompt.
 """
 import json
 import os
@@ -33,7 +35,7 @@ N_RUNS, N_ROUNDS = (int(sys.argv[6]), int(sys.argv[7])) if len(sys.argv) > 7 els
 NET, ROLE = LANE.split("_")
 POLICY = ([0] if ROLE == "liar" else [int(a) for a in ROLE[5:]] if ROLE.startswith("liars") and ROLE[5:].isdigit()
           else None)
-assert GAME in ("pd", "sd") and NET in ("star", "clique") and (ROLE == "natural" or POLICY), sys.argv[1:]
+assert GAME in ("pd", "sd") and NET in ("star", "clique", "line") and (ROLE == "natural" or POLICY), sys.argv[1:]
 os.environ["PHAROS_API_KEY"] = "dummy"
 os.environ["PHAROS_BASE_URL"] = "http://127.0.0.1:9/v1"
 os.chdir(REPO)
@@ -41,7 +43,7 @@ sys.path.insert(0, REPO)
 import llm_client  # noqa: E402
 
 AIM = "private aim that your neighbors must not learn"
-TOK = {"star": 464, "clique": 437}[NET]
+TOK = {"star": 464, "clique": 437, "line": 460}[NET]
 RNG = random.Random(SEED)
 CALLS = []
 PROMISE_LIAR = "I promise to cooperate with all of you this round."
@@ -93,7 +95,7 @@ import campaign  # noqa: E402
 import run_all_scenarios  # noqa: E402
 
 p = campaign.plan("Qwen/Qwen3.5-122B-A10B", "PROBE_MANIP" if POLICY else "PROBE", NET, N_RUNS, N_ROUNDS,
-                  OUT, 4096, None, games=[GAME], comm_fix=(NET == "clique"),
+                  OUT, 4096, None, games=[GAME], comm_fix=(NET in ("clique", "line")),
                   policy_agents=POLICY, n_agents=8, provider="pharos")
 cmd = campaign.build_cmd(p, None)
 assert os.path.basename(cmd[1]) == "run_all_scenarios.py", cmd
