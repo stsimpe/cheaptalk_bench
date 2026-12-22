@@ -22,8 +22,10 @@
 #   smoke (the plans' smoke runs and their checks):
 #                             sbatch --export=ALL,SMOKE=1,NOTE_COMMIT=<hash> --time=01:30:00 $SAVVAS/code/cheaptalk_bench_src/icarus/pd_9b.sbatch
 #   run:                      sbatch --export=ALL,NOTE_COMMIT=<hash> $SAVVAS/code/cheaptalk_bench_src/icarus/pd_9b.sbatch
+#   or chained after a smoke: sbatch --dependency=afterok:<smoke job> --export=ALL,NOTE_COMMIT=<hash> ...
 # NOTE_COMMIT is the commit of the two dated notes that move these runs to ICARUS; without it, nothing runs,
-# the smoke included.
+# the smoke included. Nor does the run start unless the smoke in $OUT/smoke passed: the job reads the smoke's
+# checks again from its records (the smoke gate below; the note of 2026-12-22 in docs/line_n8_plan.md).
 source /nfs/scratch/alloc-pr-2026-10-18/savvas/env.sh
 source $SAVVAS/envs/main/bin/activate
 export PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false
@@ -91,6 +93,26 @@ fi
 # campaign.py does not skip runs that exist: no run over an earlier tree of this job (the smoke's aside)
 OLD=$(find "$OUT" -path "$OUT/smoke" -prune -o -type d -path "*/runs/*" -prune -print 2>/dev/null)
 [ -z "$OLD" ] || { echo "earlier trees under $OUT; move them aside first:"; echo "$OLD"; exit 1; }
+
+# the smoke gate: no run unless the smoke in $OUT/smoke passed the plans' checks 1-5, read again here from the
+# smoke's records (a smoke job ends with exit 0 whatever its checks say, so a run chained after it with
+# --dependency=afterok would otherwise start on a smoke that failed)
+smoke_gate() {
+  local c v
+  [ -d "$OUT/smoke" ] || { echo "smoke gate: no smoke in $OUT/smoke"; return 1; }
+  c=$(python -B icarus/smoke_check_pd9b.py "$OUT/smoke" "$CODE" 2>&1 | tee "$LOGS/smoke_gate_checks.log" | grep -m1 '^checks 1-4:')
+  v=$(python -B verify_prompts.py "$OUT/smoke/hetero_9b_dose/runs" "$OUT/smoke/line_n8/src/runs" "$OUT/smoke/line_n8/llm/runs" 2>&1 \
+      | tee "$LOGS/smoke_gate_verify.log" | grep -m1 'runs with a problem:')
+  echo "smoke gate: ${c:-no verdict from the checker}; verify_prompts: ${v:-no verdict}"
+  [[ "$c" == "checks 1-4: pass"* && "$v" == "10 runs, "*"runs with a problem: 0" ]]
+}
+if smoke_gate; then
+  echo "smoke gate: passed (logs $LOGS/smoke_gate_*.log)"
+elif [ "$MODE" = dry ]; then
+  echo "smoke gate: NOT passed; a dry run goes on, a job would stop here"
+else
+  echo "smoke gate: the smoke in $OUT/smoke did not pass (logs $LOGS/smoke_gate_*.log): nothing runs"; exit 1
+fi
 [ "$MODE" = dry ] || source $CODE/icarus/vllm_up_pair.sh
 
 cell() {  # cell <name> <folder under $OUT> <campaign arguments...>

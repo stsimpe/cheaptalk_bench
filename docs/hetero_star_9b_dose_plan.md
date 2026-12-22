@@ -587,3 +587,16 @@ python dose_report.py --dose ..\pharos_runs\tok4096\pd_icarus\hetero_9b_dose\run
 
 The first report is the reading. The second is the lab-server references
 beside it, and its rule 1 is not read.
+
+## Note, 2026-12-22: the smoke runs once more, and the run waits for a smoke that passed
+
+The first smoke (2026-12-20, job 34269) passed every check of this plan:
+- routing was right for 32 of 32 calls in both stars;
+- no reply had a `<think>` block, and every forecast parsed;
+- the tokens had the lab server's 464 for every agent (k = 0 for both
+  models).
+
+It failed check 2 of the line of eight once: one 9B reply stopped at the cap.
+So the job's smoke runs once more, and the run starts only on a smoke that
+passed (the note of the same date in `docs/line_n8_plan.md`). Nothing in this
+plan changes.

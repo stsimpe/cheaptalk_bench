@@ -692,3 +692,77 @@ python verify_prompts.py ..\pharos_runs\tok4096\pd_icarus\line_n8\src1\runs ..\p
 python audit_corpus.py --n-agents 8 ..\pharos_runs\tok4096\pd_icarus\line_n8\src1\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\src2\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\llm\runs
 python line_report.py --models Qwen3.5-9B --roots ..\pharos_runs\tok4096\pd_icarus\line_n8\src1\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\src2\runs ..\pharos_runs\tok4096\pd_icarus\line_n8\llm\runs
 ```
+
+## Note, 2026-12-22: the first ICARUS smoke had one reply at the cap; the smoke runs once more, and the run waits for it by itself
+
+The smoke of the note of 2026-12-19 ran on 2026-12-20 (job 34269), on the
+code at d2c101a. The pair's servers had the cap of 64 calls at once of the
+note of 2026-12-20 in `docs/sh_counterparts_plan.md`.
+- **Every check passed but one:**
+  - both plans' configs were as planned;
+  - routing was right for 32 of 32 calls in each dose star;
+  - no reply had a `<think>` block, and every forecast parsed;
+  - the scripted sources behaved as the plan says;
+  - `verify_prompts.py` read 10 runs and found no problem;
+  - the tokens gave k = 0 for both models: every round-1 message prompt had
+    the lab server's count (464 in the stars; 460, 508, 512 and 511 on the
+    line).
+- **Check 2 failed once.** One reply of the 9B, a message in the natural
+  line's smoke run (`baseline`), stopped at the 4096 cap (`length`). The
+  other 239 line calls ended `stop`.
+- **The plan's rule** for check 2: "that smoke run is made once more; if the
+  second shows one too, the runs wait for the author's decision". The job
+  runs its smoke runs together, so the whole smoke runs once more (job
+  36433). The first smoke is kept beside the job's folder, in
+  `$SAVVAS/results/pd_9b_smoke_34269`, outside the run's guard.
+- **For the author's decision, if it comes to that:** at the same cap, the lab
+  server's 9B stopped at the cap in its own grid runs on the star, the clique
+  and the cycle (420 runs). It did so in 0.16-0.29% of its messages and
+  0.10-0.19% of its actions, and 12-16% of its runs had at least one such
+  reply. At about 0.2% a call, a smoke of 240 calls has at least one such
+  reply about one time in three.
+- **What stops the run:** any reply at the cap in the second smoke, whichever
+  smoke run it is in, stops the run (the gate below). The author then
+  decides, with the numbers above, and writes the decision in a dated note
+  before any run.
+
+**The smoke gate,** in `icarus/pd_9b.sbatch` (this commit):
+- A smoke job ends with exit 0 whatever its checks say. So a run chained
+  after it (`--dependency=afterok`) would start on a smoke that failed.
+- The run now reads the smoke's checks again, from the smoke's own records,
+  before it starts its servers. Both must hold, or nothing runs:
+  - `icarus/smoke_check_pd9b.py` on `$OUT/smoke` says "checks 1-4: pass";
+  - `verify_prompts.py` finds 10 runs and no problem.
+- The dry run prints the gate's verdict and goes on.
+- Nothing else in the job changes: the cells, the commands, the lanes, the
+  gate on `NOTE_COMMIT` (still the notes of 2026-12-19, d2c101a) and the
+  guard.
+- In one case the gate is stricter than the plan. If a smoke run that had no
+  reply at the cap the first time has one the second time, the plan would run
+  that smoke run once more, but the gate stops the run. The author then
+  decides.
+
+**Tested** on a laptop, with stand-in servers in place of vLLM:
+- **With no smoke,** the dry run goes on and names the missing smoke. The run
+  stops before any server starts.
+- **Four faulty smokes** stop the run before any server starts: a token one
+  off, a `<think>` block, a call answered by the wrong model, a message from
+  outside the pool. So does the stand-in servers' own smoke, whose token
+  counts are not a model's.
+- **verify_prompts' half** stops the run on a smoke with a run missing (9
+  runs) and on one with a tampered message (one problem).
+- **A smoke that passes** lets the run start. The passing smoke was the
+  stand-in servers' own, with the checker's verdict stood in for, because
+  their token counts cannot pass check 4. The run's eight lanes then wrote 5
+  runs in each dose tree and 15, 10 and 15 on the line, and the router passed
+  3,200 calls to the 27B and 12,800 to the 9B, none refused or failed.
+- **The checker's real pass** is read as a pass, on the relabelled lab-server
+  smoke runs that passed checks 1-4 before the note of 2026-12-19.
+
+**Seen before writing:**
+- the first smoke's checks, above. The checker prints the dose stars' actions
+  in their two smoke rounds: CCCD in both rounds of both stars;
+- the lab server's 9B grid runs, counted for replies at the cap and for
+  nothing else.
+
+No run of either plan exists on ICARUS.
