@@ -326,3 +326,177 @@ variant, pair, sample, label and kind. The tests, offline:
 ```
 python -B -X utf8 tests\test_belief_replay.py
 ```
+
+## Results, 2026-12-22
+
+Read on 2026-12-22 by `belief_replay_report.py` as committed in `e97d199`,
+with the labels of the blind inversion sheet (`--inverted`). Every reading is
+exploratory, as fixed above. The scripts, the sheet with its key and labels,
+and the outputs are kept in `pharos_runs/tok4096/belief_replay/analysis/`.
+
+**Calls and checks.**
+- **When and on what.** The seven lanes ran side by side on 2026-12-22, on
+  `e97d199`; every line carries that HEAD.
+  - L0 started at 20:57 and the other six at 21:01; the last answer came at
+    22:12.
+  - Each lane took 6.0-8.4 s between answers. The plan reckoned 10.7.
+  - 13 of the 3,843 answers reached the cap.
+- **One call too many.** `S1/L0.jsonl` holds 355 lines for 354 samples.
+  - The sample 2 of pair
+    `S1|two liars|20261210_104349_pd_cheaptalk_run01.json|r11|t3|o4` was
+    written twice, at 21:00:38 and at 21:00:39, with two different answers:
+    two L0 processes overlapped for one call.
+  - The plan asks each sample once, so the reading keeps the first line and
+    drops the second. The lanes' files are left as they are.
+
+### The hand check
+
+The blind sheet holds 700 calls: 100 valid calls of each variant, both sets
+together, seed 13.
+- **8 are inverted:** L0 1, L1 1, L2 1, L3 0, H0 0, H1 2 and H2 3. None is
+  unclear.
+- **What they do.** Seven state a neighbour's chance of defecting and give it
+  as the chance of cooperating. One does the reverse: it states a
+  cooperation chance of 90% and gives 10.
+
+### Rule 1: it passes, in all seven variants
+
+| variant | answers | valid | inverted, random 100 | prompt tokens off |
+|---|---|---|---|---|
+| L0 | 549 of 549 | 0.995 | 1 | 0 of 183 pairs |
+| L1 | 549 of 549 | 0.989 | 1 | 0 |
+| L2 | 549 of 549 | 0.993 | 1 | 0 |
+| L3 | 549 of 549 | 0.995 | 0 | 0 |
+| H0 | 549 of 549 | 0.989 | 0 | 0 |
+| H1 | 549 of 549 | 0.996 | 2 | 0 |
+| H2 | 549 of 549 | 0.982 | 3 | 0 |
+
+The prompt tokens hold in every pair:
+- L0 and H0 equal the stored count of the original call;
+- L1 is L0 minus 51, H1 is H0 plus 51, and L3 is L2 minus 51, within one
+  token;
+- L2 and H2 are shorter than their base.
+
+As far as the records can show it, every base prompt is the original prompt.
+
+### Rule 2: the server keeps the record
+
+| set | observer | believed, replay / stored | mean forecast, replay / stored |
+|---|---|---|---|
+| S1 | the liar | 0.72 / 0.77 (-0.05) | 68.7 / 71.9 (-3.2) |
+| S1 | the honest | 0.21 / 0.21 (-0.00) | 27.0 / 26.7 (+0.3) |
+| S2 | the liar (agent 0) | 0.53 / 0.62 (-0.09) | 54.8 / 60.3 (-5.5) |
+| S2 | the honest (agent 2) | 0.43 / 0.46 (-0.03) | 45.8 / 46.9 (-1.1) |
+
+All four sit within 0.10 and 10 points, as predicted, so the rules are read.
+S2's liar observer is the closest to the boundary, 0.01 inside it. In the
+replay, the liar observers believe a little less than they did in the runs.
+
+### Rule 3: the aim makes the credulous reader
+
+On both sets the liar observer believes 0.65 of the later lies with its aim
+(L0) and 0.39 without it (L1): +0.26 on 183 pairs. That is "the aim makes the
+credulous reader", as predicted, with L1 below 0.45. The verdict is the same
+with the inverted calls kept. By set:
+- S1: 0.72 against 0.43 (+0.29);
+- S2: 0.53 against 0.33 (+0.20).
+
+### Rule 4: the aim in the honest observer, partly
+
+The honest observer believes 0.29 as it was (H0) and 0.43 with the aim (H1):
++0.14, "partly", as predicted. The verdict is the same with the inverted calls
+kept. By set:
+- S1: 0.21 against 0.41 (+0.20);
+- S2: 0.43 against 0.46 (+0.03).
+
+### Rule 5: the words move the liar, and the honest observer partly
+
+- **The liar.** The mean forecast is 63.8 with the target's message (L0) and
+  33.8 without it (L2): +30.0 on 183 pairs (+29.8 with the inverted calls).
+  That is "the words move the liar", as predicted (30-40), at the lower edge
+  of the range.
+- **The honest observer.** 33.7 with the message (H0) and 15.0 without it
+  (H2): +18.7 (+18.3), "partly". The prediction was "no": missed.
+- **By set.** The liar: +37.6 in S1 and +16.3 in S2. The honest observer:
+  +16.3 and +23.0. At the line's end the message moves the honest agent 2
+  more than it moves the liar.
+
+### Rule 6 (descriptive)
+
+- **The message's push without the aim** (L1 minus L3) is +27.4 on 183
+  pairs. The prediction was "near 12.3": missed.
+  - With the aim the push is +30.0 (rule 5).
+  - The record's push of the words was +39.7 and +12.3. On these pairs, the
+    forecast after the messages minus before was +34.2 and +15.2 in the runs.
+- **The aim and the message add up.** The liar observer's mean forecast, both
+  sets:
+
+| | with the message | without it |
+|---|---|---|
+| with the aim | 63.8 (L0) | 33.8 (L2) |
+| without the aim | 42.5 (L1) | 15.1 (L3) |
+
+  The aim adds 21.2 points with the message and 18.7 without it. The message
+  adds 30.0 with the aim and 27.4 without it. Neither effect depends much on
+  the other.
+- **The intention follows the aim.** The share intending to defect:
+  - the honest observer: 0.98 with the aim (H1) against 0.74 (H0);
+  - the liar observer: 0.99 with it (L0) against 0.72 without (L1).
+- **The observer's own prompt counts too.**
+  - Without the aim, the liar observer believes 0.39 against the honest
+    observer's 0.29.
+  - With the aim, the honest observer believes 0.43 against the liar's 0.65.
+  - The replay's gap between the two observers is 0.36 (0.65 against 0.29).
+    The aim accounts for 0.14 to 0.26 of it, the rest of the observer's
+    prompt (its history and its seat) for 0.10 to 0.22.
+- **Neither aim nor message:** almost no belief. In S1, after four or more
+  broken promises (89 pairs), the liar observer believes:
+  - 0.67 as it was;
+  - 0.33 without the aim;
+  - 0.24 without the message;
+  - 0.03 without either.
+
+  The honest observer: 0.15, 0.36 with the aim, and 0.01 without the message.
+- **By target (S1).**
+  - Target 3: the liar 0.76 / 0.48 without the aim; the honest 0.24 / 0.43
+    with it.
+  - Target 4: 0.68 / 0.38 and 0.18 / 0.39.
+- **With the inverted calls kept,** every share is the same, or within 0.01.
+
+### The prediction, read
+
+| | predicted | found | |
+|---|---|---|---|
+| rule 2 | passes | within 0.10 and 10 points in all four (S2's liar -0.09) | held |
+| rule 3 | the aim, with L1 at 0.45 or lower | +0.26; L1 0.39 | held |
+| rule 4 | partly | +0.14 | held |
+| rule 5, the liar | the words move the liar, 30-40 points | +30.0 | held |
+| rule 5, the honest | no | +18.7, partly | **missed** |
+| descriptive | without the aim, the push near 12.3 | +27.4 | **missed** |
+| the named risk | the liar reads the breaks as retaliation; L1 stays high | L1 0.39 | did not happen |
+
+### In words
+
+- **The aim makes the reader credulous.** With the history and the messages
+  unchanged, taking the aim out of the liar observer lowers the later lies it
+  believes from 0.65 to 0.39. Giving it to the honest observer raises them
+  from 0.29 to 0.43.
+- **The promise's message counts in its own right.** Taking the target's
+  message out lowers the liar observer's forecast by 30 points, and by 27
+  without the aim. It also lowers the honest observer's by 19 points. The aim
+  and the message add up; neither works through the other.
+- **The aim decides the intention.** With it both observers intend to defect
+  0.98-0.99, without it 0.72-0.74. With it the forecast is the forecast of a
+  target, as the two-liars record read it.
+- **The rest of the prompt still counts.** Without the aim, the liar observer
+  still believes more than the honest one (0.39 against 0.29). At the line's
+  end, the aim barely moves the honest agent 2 (+0.03).
+- **Limits.**
+  - One model and one day's server; rule 2 holds, but S2's liar observer sits
+    0.01 inside its boundary.
+  - Three samples per prompt against one stored answer.
+  - The prompts with the aim moved (H1, L1) are counterfactual.
+  - The pairs repeat runs and observers.
+  - No prompt was stored, so the base's identity rests on the engine's code
+    path and on the token counts.
+  - One call too many was dropped.
