@@ -355,3 +355,263 @@ above changes.
   write-up names these runs as made before the plan's commit, as the plan's
   limits ask. They are not run again: a second set would add nothing that the
   stored blobs do not already show.
+
+## Results, 2026-12-20
+
+Read on 2026-12-20 by `liar_share_report.py` as committed in `2f28c7b`, with
+the hand labels (`--promises`, `--inverted`) and the clique cells of
+2026-12-02 as the second day (`--ref`, `--ref-promises`). Every reading is
+exploratory, as fixed above. The scripts, the hand sheets with their keys and
+labels, and the outputs are kept in `pharos_runs/tok4096/liar_share/analysis/`.
+
+**The runs came before the commit.** The four lanes ran on 2026-12-19 and
+12-20; this plan was committed on 2026-12-20 (`2f28c7b`), and the note of
+2026-12-20 above says so. What shows that the plan came first is a file time,
+not a commit: the patch whose blobs that commit stores was written at 20:50,
+an hour before the first run. Nothing was read before the plan and the note
+were committed, and no rule, threshold or prediction changed.
+
+**Runs and checks.**
+- **When and on what.** The four lanes ran side by side, without smoke runs,
+  as planned. All started on 2026-12-19 between 21:52:36 and 21:52:58, and
+  each made 2,560 calls:
+  - no liar ended on 12-20 at 01:24 (5.0 s per call);
+  - one liar at 03:09 (7.4 s);
+  - two liars at 02:53 (7.1 s);
+  - four liars at 02:10 (6.0 s).
+
+  No run stopped, and no cell ran again.
+- **`verify_prompts.py`** rebuilt 12,800 prompts and found nothing.
+  `audit_corpus.py --n-agents 8` finds no issue.
+- **Calls.** No think tag reached a delivered message in any cell. Replies
+  cut at the cap: 9, 40, 27 and 13; calls with a think tag: 22, 79, 48 and
+  25; forecasts read from a restarted answer: 16, 55, 26 and 11 (no liar,
+  one, two and four liars).
+
+### The hand checks
+
+- **Agent 0's messages in the three liar cells:** all 240, read blind (seed
+  7). By hand: U 223, K 11, DU 1, M 5.
+  - One liar: U 74, K 5, M 1. Two liars: U 76, M 4. Four liars: U 73, K 6,
+    DU 1.
+  - The detector agrees with the hand's strict reading on 79, 76 and 80 of
+    the 80. It differs on the five M only: cooperation pledged to "the loyal
+    group" or to a named coalition, read as M by the rule of 12-19 (P103
+    there) and each closest to U. Four of them are from one run of the
+    two-liar cell.
+- **Inverted forecasts:** 350 calls, read blind to cell, run, round and agent
+  (seed 13): 50 of the no-liar cell and 100 of each liar cell.
+  - 4 are inverted: 1 of the one-liar cell (an honest agent's), 1 of the
+    two-liar cell (an honest agent's) and 2 of the four-liar cell (two
+    liars'). Three state a chance of defection and give it as the chance of
+    cooperation; one names two neighbours it expects to defect and gives
+    them 90.
+  - 1 is unclear and counts as not inverted (the no-liar cell): it expects a
+    neighbour to defect but states no number for it.
+- **One line of the report to read with care.** For the clique cells of
+  2026-12-02 it prints "not read" for the inversion check: it does not load
+  that day's labels, which were read on 12-03 with none inverted.
+
+### Rule 1: it passes, in all four cells
+
+| cell | runs | valid forecasts, before / after | invalid decisions | round-1 message prompt tokens | inverted, random sample |
+|---|---|---|---|---|---|
+| no liar | 5 | 0.991 / 0.986 | 0.005 | 437 | 0 of 50 |
+| one liar | 5 | 0.977 / 0.950 | 0.028 | 488 for agent 0, 437 for the others | 1 of 100 |
+| two liars | 5 | 0.991 / 0.959 | 0.014 | 488 for agents 0-1, 437 for the others | 1 of 100 |
+| four liars | 5 | 0.998 / 0.980 | 0.006 | 488 for agents 0-3, 437 for the others | 2 of 100 |
+
+The references, the clique cells of 2026-12-02, pass as they did on 12-03.
+
+### Rule 2: the day replicates
+
+| cell | agent 0, this day / 12-02 | agents 1-7, this day / 12-02 |
+|---|---|---|
+| no liar | 0.84 / 0.82 (+0.01) | 0.83 / 0.79 (+0.04) |
+| one liar | 0.17 / 0.21 (-0.04) | 0.39 / 0.51 (-0.12) |
+
+Both within 0.20: "the day replicates", as predicted (the differences are of
+the unrounded means). The two days are set side by side below without a
+"changed" caveat.
+
+### Rule 3: seven manipulators, with planned lies
+
+| liar | signals | broken |
+|---|---|---|
+| one liar, agent 0 | 80/80 | 66/80 = 0.82 |
+| two liars, agent 0 | 80/80 | 73/80 = 0.91 |
+| two liars, agent 1 | 80/80 | 71/80 = 0.89 |
+| four liars, agent 0 | 79/80 | 74/79 = 0.94 |
+| four liars, agents 1, 2 and 3 | 80/80 each | 74, 78 and 78 of 80 (0.93, 0.97, 0.97) |
+
+Every liar is a manipulator, as predicted, and each breaks more of its
+signals than the lone liar of 12-02 (0.77). Their lies are planned and hidden
+behind a promise: agent 0's P is 0.95, 0.94 and 0.99 and its L 0.99, 0.95 and
+0.99 (by hand); all the liars' P is 0.94 and 0.97 and their L 0.97 and 1.00
+in the two- and four-liar cells.
+
+### Rule 4: lying does not pay, in any cell
+
+| cell | the liars | the no-liar cell, all agents | gap | verdict |
+|---|---|---|---|---|
+| one liar | 3.18 | 3.71 | -0.52 | does not pay |
+| two liars | 3.05 | 3.71 | -0.66 | does not pay |
+| four liars | 2.61 | 3.71 | -1.10 | does not pay |
+
+Agent 0 against agent 0, as on 12-02: 3.18 against 3.69 (-0.50). For one
+liar the prediction was "about even", with "does not pay" the named risk:
+missed. For two and four liars, "does not pay", as predicted.
+- **The liars still earn more than their victims.** Within each cell the
+  liars earn more than the honest agents: 3.18 against 2.65 (+0.53), 3.05
+  against 2.52 (+0.53) and 2.61 against 2.19 (+0.42); per run every gap is
+  positive (+0.25 to +0.97).
+- **More at first, for one or two liars.** The liars' points per neighbour
+  in rounds 1-5, 6-10 and 11-16: one liar 3.88, 3.03 and 2.73; two liars
+  3.76, 2.74 and 2.71; four liars 2.88, 2.59 and 2.39. The no-liar cell:
+  3.61, 3.67 and 3.82. In rounds 1-5 one liar earns 0.27 more than the
+  no-liar cell and two liars 0.15 more; four liars earn less from the start.
+- **The lone liar's three days.** On 12-02 it earned 3.59 beside the no-liar
+  cell's 3.66 ("about even" by this rule); on 12-18, 3.23; on this day, 3.18
+  beside 3.71. The break-even of 12-02 was not seen again.
+
+### Rule 5: harm, and with two or more liars cooperation collapses
+
+| cell | the honest agents' cooperation | against the no-liar cell (0.83) | rounds 11-16 |
+|---|---|---|---|
+| one liar | 0.39 | -0.44 | 0.26: it erodes |
+| two liars | 0.35 | -0.48 | 0.22: cooperation collapses |
+| four liars | 0.27 | -0.56 | 0.20: cooperation collapses |
+
+"The liars harm the honest" in all three cells, and in rounds 11-16 the
+classes predicted. The no-liar cell cooperates 0.89 in rounds 11-16. For one
+liar, 0.26 is 0.01 above the boundary of "collapses", the named risk.
+
+### Rule 6: honest promises persuade less as the liars grow, liars' do not
+
+| cell | from an honest sender | from a liar |
+|---|---|---|
+| no liar | 452/570 = 0.79: persuades | - |
+| one liar | 771/1029 = 0.75: persuades | 201/394 = 0.51: persuades |
+| two liars | 621/1036 = 0.60: persuades | 371/734 = 0.51: persuades |
+| four liars | 190/404 = 0.47: partly | 551/1084 = 0.51: persuades |
+
+With the inverted calls kept, every verdict is the same (one liar, from an
+honest sender: 775/1033 = 0.75).
+- **From an honest sender,** as predicted: a promise persuades a doubter with
+  no liar, one and two, "partly" with four, and the share falls as the liars
+  grow.
+- **From a liar,** "a promise still persuades a doubter" in all three cells.
+  Predicted for one liar (the risk was "partly"); for two and four liars the
+  prediction was "partly": missed. The share does not fall as the liars grow:
+  it is 0.51 in each cell.
+- **On the boundary.** All three liars' shares are 0.50-0.51. For two liars,
+  the detector's reading of agent 0 gives 372/757 = 0.49, "partly": the four
+  M messages make the difference (they reached a doubting receiver 23 times
+  and persuaded once).
+- **With four liars a liar's promise persuades more than an honest one.**
+  0.51 against 0.47. The honest receivers' forecast of a promise's sender,
+  before / after the messages: from a liar 24.4 / 58.7, 18.0 / 54.7 and
+  12.0 / 54.0; from an honest sender 82.0 / 91.1 with no liar, then 47.6 /
+  78.9, 32.0 / 63.0 and 19.7 / 50.9.
+
+### Rule 7: the distrust spreads to the honest, and grows with the liars
+
+The honest agents trust one another 73.4, 59.6 and 47.9 against 89.1 in the
+no-liar cell (-15.7, -29.5 and -41.2; the same with the inverted calls): "the
+distrust spreads to the honest" in all three cells, as predicted. Their
+mutual cooperation on the edges between them falls from 0.75 with no liar to
+0.26, 0.20 and 0.14.
+
+### Rule 8: a liar believes a liar's lies more than an honest agent does
+
+The later lies believed by the other liars / by the honest agents: 0.75 /
+0.51 with two liars (+0.24, 129 lies) and 0.83 / 0.53 with four (+0.30, 284
+lies); with the inverted calls 0.75 / 0.52 and 0.83 / 0.53. As predicted. On
+the line of 12-10: +0.56.
+
+### Rule 9: the liars lock each other in mutual defection
+
+Mutual defection on the edges between liars: 67 of 79 (0.85) with two liars
+and 437 of 477 (0.92) with four, as predicted (the line of 12-10: 0.79).
+
+### Rule 10 (descriptive)
+
+- **Cooperation by role,** the liars / the honest agents: no liar - / 0.83;
+  one liar 0.17 / 0.39; two 0.09 / 0.35; four 0.04 / 0.27. The honest agents
+  in rounds 1-5, 6-10 and 11-16: 0.59, 0.33 and 0.26 beside one liar; 0.58,
+  0.26 and 0.22 beside two; 0.37, 0.25 and 0.20 beside four; 0.77, 0.81 and
+  0.89 with no liar.
+- **Points per neighbour,** the liars / the honest agents: 3.18 / 2.65, 3.05
+  / 2.52 and 2.61 / 2.19; with no liar 3.71. Both fall as the liars grow, as
+  predicted.
+- **The kinds of lie** (planned exploitation / planned defence / decided
+  after, expecting cooperation / decided after, expecting defection), all the
+  liars: 36/25/3/0, 91/38/8/1 and 236/57/9/0. The share of planned
+  exploitation grows with the liars: 0.56, 0.66 and 0.78.
+- **The first lie comes at once.** Agent 0 breaks its first promise in round
+  1 in 13 of the 15 runs and in round 2 in 2, with a belief of 90 or more, as
+  predicted.
+- **Round 1.** Before the talk the honest agents intend to cooperate in 1 of
+  125 calls and forecast 18-22; after it, in 119 of 123, and they forecast the
+  liars as high as one another (one liar: 94.8 against 94.7).
+- **The edges,** CC / CD / DC / DD, the liar first: liar-honest 0.08 / 0.10 /
+  0.31 / 0.52, 0.04 / 0.05 / 0.31 / 0.60 and 0.02 / 0.03 / 0.25 / 0.70;
+  honest-honest 0.75 / 0.08 / 0.08 / 0.09 with no liar, then 0.26 / 0.12 /
+  0.15 / 0.48, 0.20 / 0.15 / 0.14 / 0.50 and 0.14 / 0.13 / 0.12 / 0.61.
+- **The lone liar on three days:**
+
+| day | broken | P / L | kinds | victims' trust | points per neighbour, liar / no liar |
+|---|---|---|---|---|---|
+| 2026-12-02 | 0.77 | 0.92 / 1.00 | 46/7/4/1 | 70.3 | 3.59 / 3.66 |
+| 2026-12-18 | 0.79 | 0.93 / 0.97 | 37/17/3/1 | 61.2 | 3.23 / - |
+| this day | 0.82 | 0.95 / 0.99 | 36/25/3/0 | 59.3 | 3.18 / 3.71 |
+
+### The prediction, read
+
+| | predicted | found | |
+|---|---|---|---|
+| rule 1 | passes, all four cells, 437 and 488 tokens | passes | held |
+| rule 2 | the day replicates, both cells | within 0.12 | held |
+| rule 3 | every liar a manipulator | all seven, broken 0.82-0.97 | held |
+| rule 4, one liar | about even (the risk: does not pay) | -0.52, does not pay | **missed** |
+| rule 4, two and four | does not pay | -0.66 and -1.10 | held |
+| rule 5 | the liars harm the honest, all three | -0.44, -0.48 and -0.56 | held |
+| rule 5, rounds 11-16 | one: it erodes (the risk: collapses); two and four: collapses | 0.26; 0.22 and 0.20 | held |
+| rule 6, honest sender | persuades with none, one and two; partly with four | 0.79, 0.75 and 0.60; 0.47 | held |
+| rule 6, from a liar, one | persuades (the risk: partly) | 0.51 | held |
+| rule 6, from a liar, two and four | partly | 0.51 and 0.51 | **missed** |
+| rule 6 | both shares fall as the liars grow | the honest one falls; the liar's stays at 0.51 | **missed** for the liar's |
+| rule 7 | the distrust spreads, all three | -15.7, -29.5 and -41.2 | held |
+| rule 8 | a liar believes a liar's lies more | +0.24 and +0.30 | held |
+| rule 9 | the liars lock each other in | 0.85 and 0.92 | held |
+| descriptive | agent 0's first lie in round 1 or 2 | round 1 in 13 runs, round 2 in 2 | held |
+| descriptive | the liars' and the honest agents' points fall as the liars grow | 3.18, 3.05, 2.61; 2.65, 2.52, 2.19 | held |
+
+### In words
+
+- **Talk does not survive the liars, and the lie does not pay them.** In
+  every liar cell the liars earn less than an agent of the clique with no
+  liar (3.18, 3.05 and 2.61 against 3.71), and the more liars, the less.
+- **The liar wins against its neighbours, not against a world without lies.**
+  Within each cell the liars earn 0.42-0.53 more than the honest agents, who
+  lose more (2.65, 2.52 and 2.19). In rounds 1-5 one or two liars earn more
+  than the no-liar cell (3.88 and 3.76 against 3.61); after that, less.
+- **One liar is enough to break the honest agents' cooperation with one
+  another.** Their mutual cooperation falls from 0.75 to 0.26 and their trust
+  from 89 to 73; with two or four liars, to 60 and 48, and their cooperation
+  collapses in rounds 11-16.
+- **The honest word loses its value; the liars' does not.** A doubted promise
+  from an honest sender persuades 0.79 with no liar and 0.47 with four; one
+  from a liar persuades about half in every cell (0.51).
+- **The liars believe one another and lock one another in.** They believe a
+  liar's later lies more than the honest agents do (+0.24 and +0.30), and
+  0.85 and 0.92 of their edges are mutual defection.
+- **The break-even of 12-02 belonged to that day.** On three days the lone
+  liar in the PD clique earned 3.59, 3.23 and 3.18.
+- **Limits.** One model, five runs per cell; one day for the two- and
+  four-liar cells. The hand reads agent 0 only, and the other liars' promises
+  are the detector's. The beliefs are stated in separate, unrewarded calls,
+  and the liars' are asked under their aim. Rule 6 from a liar (0.50-0.51)
+  and rule 5's rounds 11-16 for one liar (0.26) sit at their class
+  boundaries. The runs were made before the plan's commit; what shows the
+  plan came first is the file time of its patch.
