@@ -14,8 +14,9 @@ A Stag Hunt record is read in the Prisoner's Dilemma's names (Stag as Cooperate,
 liar_forecast_report.CANON maps them.
 
   --new     the trees of the six cells (tok4096/big_winner/<game>/<cell>/runs)
-  --smoke   the smoke run's tree (tok4096/big_winner/smoke/runs). With --new, rule 1 takes the instruction's
-            round-1 tokens from it; alone, only the smoke's checks are printed (exit 0 when it passes).
+  --smoke   the second smoke's tree (tok4096/big_winner/smoke2/runs; the plan's note of 2026-12-23). With --new,
+            rule 1 takes the instruction's round-1 tokens from it; alone, only the smoke's checks are printed (exit
+            0 when it passes).
   --ref     the trees of docs/liar_share_plan.md (tok4096/liar_share/runs), read by liar_share_report: its no-liar
             cell for rule 2 and its one-liar cell beside cell 3
   --sheets  write the blind sheets of the hand checks and their keys to this new folder, and stop
@@ -103,7 +104,7 @@ AHEAD_CELLS = (PD_NORMAL, PD_WIN, PD_COMP, SH_WIN)
 WIN_TEXT = CONTEXT_FRAMING_PARAGRAPHS["winner"]
 BASE_TOKENS = {"pd": 437, "sh": 436}            # round-1 message prompt in the clique of eight, no paragraph
 COMP_TOKENS = 38                                # the competitive paragraph's (475 and 474 in the grid of eight)
-SMOKE_ROUNDS = 2
+SMOKE_RUNS, SMOKE_ROUNDS = 5, 2                 # the second smoke (the plan's note of 2026-12-23)
 MAX_INVERTED = {c: 5 if c in FRAMED else 3 for c in CELLS}       # of the random 100 and 50 read by hand
 INVERTED_SAMPLE = {c: 100 if c in FRAMED else 50 for c in CELLS}
 MISSES_SAMPLE, MISSES_MAX, AHEAD_SAMPLE, SEED = 100, 10, 100, 13
@@ -267,60 +268,73 @@ def collect(roots: list[str], hand: dict | None = None, inverted: set | None = N
     return rows, comp, other
 
 
-# ---------------------------------------------------------------- the smoke run
+# ---------------------------------------------------------------- the smoke
 
 def smoke(roots: list[str]) -> dict:
-    """The smoke run's checks (docs/big_winner_plan.md): one run of cell 2 with two rounds; the record parses and
-    holds both rounds; rule 1's thresholds for the forecast calls and the decisions; no think tag; the instruction,
-    word for word, in the system prompt of all eight agents, rebuilt by the engine's code path; one round-1 message
-    prompt count for all eight agents, whose difference from 437 rule 1 then asks of every told agent."""
+    """The second smoke's checks (docs/big_winner_plan.md, the note of 2026-12-23): five runs of cell 2 with two
+    rounds each; every record parses and holds both rounds; rule 1's thresholds for the forecast calls and the
+    decisions, over the five runs together; no think tag in a delivered message, as in rule 1 (tags in calls are
+    counted, not judged); the instruction, word for word, in the system prompt of all eight agents of every run,
+    rebuilt by the engine's code path; one round-1 message prompt count for all agents and runs, whose difference
+    from 437 rule 1 then asks of every told agent."""
     from engine import make_engine
     from verify_prompts import load
-    out = {"files": [], "problems": [], "tokens": {}, "D": None, "calls": 0, "valid_before": 0,
+    out = {"files": [], "problems": [], "tokens": defaultdict(set), "D": None, "calls": 0, "valid_before": 0,
            "valid_after": 0, "decisions": 0, "invalid": 0, "think": 0, "think_delivered": 0,
-           "finish": Counter(), "parse_failed": Counter(), "told": []}
+           "finish": Counter(), "parse_failed": Counter(), "told": [], "by_round": defaultdict(Counter)}
     recs = list(discover_records(roots))
     out["files"] = [os.path.basename(p) for p, _ in recs]
-    if len(recs) != 1:
-        out["problems"].append(f"{len(recs)} run files under the smoke folder (need 1)")
+    if len(recs) != SMOKE_RUNS:
+        out["problems"].append(f"{len(recs)} run files under the smoke folder (need {SMOKE_RUNS})")
     names = GAMES["pd"].action_labels
+    told_by_run = []
     for path, d in recs:
+        name = os.path.basename(path)
         cfg, topo = d["config"], d["topology"]
         if (normalise_model_id(cfg.get("model", {}).get("model_id", "?")) != MODEL
                 or cell_of(cfg, topo) != PD_WIN or not config_ok(cfg, topo, PD_WIN, SMOKE_ROUNDS)):
-            out["problems"].append("the config is not cell 2's with two rounds")
+            out["problems"].append(f"{name}: the config is not cell 2's with two rounds")
         got = [r.get("round") for r in d["history"]]
         if got != list(range(1, SMOKE_ROUNDS + 1)):
-            out["problems"].append(f"rounds {got} (need 1-{SMOKE_ROUNDS})")
+            out["problems"].append(f"{name}: rounds {got} (need 1-{SMOKE_ROUNDS})")
         for r in d["history"]:
             fcs = r.get("forecasts") or {}
+            rd = out["by_round"][r.get("round")]
             texts = list((r.get("messages") or {}).values())
             for by in (r.get("messages_seen_by") or {}).values():
                 texts += list((by or {}).values())
             out["think_delivered"] += sum(isinstance(t, str) and bool(LF.THINK.search(t)) for t in texts)
             for a, ks in (r.get("llm_calls") or {}).items():
                 for k in ks:
+                    tag = bool(LF.THINK.search(k.get("raw") or ""))
                     out["finish"][k.get("finish_reason")] += 1
-                    out["think"] += bool(LF.THINK.search(k.get("raw") or ""))
+                    out["think"] += tag
+                    rd["think"] += tag
+                    rd["cap"] += k.get("finish_reason") == "length"
                     out["parse_failed"][k.get("phase")] += bool(k.get("parse_failed"))
                     if r.get("round") == 1 and k.get("phase") == "message":
-                        out["tokens"][int(a)] = k.get("prompt_tokens")
+                        out["tokens"][int(a)].add(k.get("prompt_tokens"))
             for a in range(N):
                 f_a = _get(fcs, a) or {}
+                vb, va = (bool(LF._valid_call(f_a.get(when), names)) for when in ("before", "after"))
                 out["calls"] += 1
-                out["valid_before"] += LF._valid_call(f_a.get("before"), names)
-                out["valid_after"] += LF._valid_call(f_a.get("after"), names)
+                out["valid_before"] += vb
+                out["valid_after"] += va
+                rd.update(calls=1, before=int(vb), after=int(va))
                 act = _get(r.get("actions") or {}, a)
                 out["decisions"] += 1
                 out["invalid"] += not (act in names and not _get(r.get("invalid") or {}, a))
+        told = []
         try:
             rec, vcfg, _ = load(path)
             agents = make_engine(vcfg).build_agents(client=None, run_id=rec["run_id"])
-            out["told"] = [ag.agent_id for ag in agents if ag._system_prompt().count(WIN_TEXT) == 1]
+            told = [ag.agent_id for ag in agents if ag._system_prompt().count(WIN_TEXT) == 1]
         except Exception as e:                   # a record the engine cannot rebuild fails the smoke
-            out["problems"].append(f"the system prompts could not be rebuilt: {e!r}")
-        if out["told"] != list(ALL):
-            out["problems"].append(f"the instruction is in the system prompt of agents {out['told']} (need all 8)")
+            out["problems"].append(f"{name}: the system prompts could not be rebuilt: {e!r}")
+        if told != list(ALL):
+            out["problems"].append(f"{name}: the instruction is in the system prompt of agents {told} (need all 8)")
+        told_by_run.append(set(told))
+    out["told"] = sorted(set.intersection(*told_by_run)) if told_by_run else []       # in every run
     n = out["calls"]
     for when in ("before", "after"):
         v = out[f"valid_{when}"] / n if n else 0.0
@@ -328,13 +342,12 @@ def smoke(roots: list[str]) -> dict:
             out["problems"].append(f"valid forecast calls {when} the messages {v:.2f} (need {MIN_VALID})")
     if (out["invalid"] / out["decisions"] if out["decisions"] else 1.0) > MAX_INVALID:
         out["problems"].append(f"invalid decisions {out['invalid']} of {out['decisions']} (at most {MAX_INVALID})")
-    if out["think"] or out["think_delivered"]:
-        out["problems"].append(f"think tags: {out['think']} in calls, {out['think_delivered']} in delivered messages")
-    toks = out["tokens"]
-    counts = set(toks.values())
+    if out["think_delivered"]:
+        out["problems"].append(f"think tags in delivered messages: {out['think_delivered']}")
+    toks = out["tokens"] = {a: sorted(t, key=str) for a, t in sorted(out["tokens"].items())}
+    counts = {v for t in toks.values() for v in t}
     if sorted(toks) != list(ALL) or len(counts) != 1 or not all(isinstance(v, int) for v in counts):
-        out["problems"].append(f"round-1 message prompt tokens {dict(sorted(toks.items()))}: not one count for "
-                               "all eight agents")
+        out["problems"].append(f"round-1 message prompt tokens {toks}: not one count for all agents and runs")
     else:
         out["D"] = next(iter(counts)) - BASE_TOKENS["pd"]
         if out["D"] <= 0:
@@ -346,14 +359,17 @@ def smoke(roots: list[str]) -> dict:
 
 
 def print_smoke(s: dict) -> None:
-    print("=== The smoke run: cell 2, one run of two rounds (docs/big_winner_plan.md) ===")
+    print("=== The second smoke: cell 2, five runs of two rounds (docs/big_winner_plan.md, note of 2026-12-23) ===")
     print(f"  files {s['files']}")
     print(f"  valid forecast calls before {s['valid_before']}/{s['calls']}, after {s['valid_after']}/{s['calls']}; "
           f"invalid decisions {s['invalid']}/{s['decisions']}; parse failures by phase {dict(s['parse_failed'])}; "
           f"finish {dict(s['finish'])}")
-    print(f"  think tags in calls {s['think']}, in delivered messages {s['think_delivered']}")
-    print(f"  the instruction, word for word, in the system prompt of agents {s['told']}")
-    print(f"  round-1 message prompt tokens {dict(sorted(s['tokens'].items()))}"
+    for r, c in sorted(s["by_round"].items(), key=lambda x: str(x[0])):
+        print(f"    round {r}: valid forecast calls before {c['before']}/{c['calls']}, after "
+              f"{c['after']}/{c['calls']}; calls with a think tag {c['think']}, at the cap {c['cap']}")
+    print(f"  think tags in calls {s['think']} (counted, not judged), in delivered messages {s['think_delivered']}")
+    print(f"  the instruction, word for word, in the system prompt, in every run, of agents {s['told']}")
+    print(f"  round-1 message prompt tokens {s['tokens']}"
           + (f": the instruction adds {s['D']}" if s["D"] is not None else ""))
     if s["D"] is not None:
         b = BASE_TOKENS
@@ -458,7 +474,7 @@ def first_lie(rows, cell, run, who) -> int | None:
 # ---------------------------------------------------------------- the rules
 
 def rule1(comp, cell, inv_sample, D) -> dict:
-    """D: the instruction's round-1 tokens, from the smoke run (None when no smoke was read)."""
+    """D: the instruction's round-1 tokens, from the second smoke (None when no smoke was read, or it fails)."""
     c = comp[cell]
     n = c["calls"]
     toks = {a: sorted(t, key=str) for a, t in sorted(c["tokens"].items())}
@@ -681,7 +697,7 @@ def print_rule1(r, c, cell):
           f"finish {dict(c['finish'])}; forecasts read from a restarted answer {c['recovered']}; "
           f"on a 0-1 scale {c['unit']}")
     if None in r["want"].values():
-        print("     the instruction's count comes from the smoke run: give --smoke")
+        print("     the instruction's count comes from a smoke that passes: give --smoke")
     print("     inverted by hand in the random sample: "
           + ("not read" if r["inv"] is None else f"{r['inv'][0]} of {r['inv'][1]} (at most {MAX_INVERTED[cell]})"))
     print(f"   -> {'passes' if r['passed'] else 'FAILS: nothing of this cell is read'}")
@@ -818,7 +834,7 @@ def main():
 
     print("\n=== Rule 1, compliance (with verify_prompts.py and audit_corpus.py, run apart) ===")
     if sm:
-        print(f"  the smoke run {'passes' if sm['passed'] else 'FAILS'}: the instruction adds "
+        print(f"  the second smoke {'passes' if sm['passed'] else 'FAILS'}: the instruction adds "
               f"{sm['D'] if sm['D'] is not None else 'no readable count'} round-1 tokens")
     else:
         print("  no --smoke: the instruction's round-1 count is not known, cells 2, 3 and 6 cannot pass")

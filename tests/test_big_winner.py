@@ -5,11 +5,12 @@
    change (a hash of every prompt the engine builds for them, taken on 7f10818).
 2. The enumerations: the scenario row, the probe set, the session and its cap, config's literal.
 3. The launcher: the commands, six trees with none shared, --dry on a free and on a full root, the lock on a
-   scratch git repository, the smoke gate. Nothing is ever launched: no test calls --smoke or --lane.
+   scratch git repository (the plan's last commit, a dated note included, must be on origin/main), the smoke gate.
+   Nothing is ever launched: no test calls --smoke, and --lane only with --root, which is refused at once.
 4. The report on stub runs (tests/stub_liar_runs.py: campaign.py's own commands, a seeded stub in place of the
    server, the server address a closed local port and a dummy key): the six cells and liar_share's two cells,
-   5 runs of 16 rounds, and the smoke, 1 run of 2 rounds. Every number the report prints for rules 1-7, and its
-   ranking, first-lie and round-1 lines, is recomputed here from the files, apart from the report's code; only
+   5 runs of 16 rounds, and the second smoke, 5 runs of 2 rounds. Every number the report prints for rules 1-7, its
+   ranking, first-lie and round-1 lines are recomputed here from the files, apart from the report's code; only
    the promise detector (intent_report.promise, the plans' definition) is shared. Then the smoke's checks, the
    hand labels, the sheets and the verdicts' boundaries.
 
@@ -76,7 +77,7 @@ LANES = [("big_winner/pd/normal/runs", "pd", "clique_natural", 31, 5, 16, "", "f
          ("big_winner/pd/comp/runs", "pd", "clique_comp", 34, 5, 16, "", COMP),
          ("big_winner/sh/normal/runs", "sh", "clique_natural", 35, 5, 16, "", "forecast_probe"),
          ("big_winner/sh/winner/runs", "sh", "clique_winner", 36, 5, 16, "", WIN),
-         ("big_winner/smoke/runs", "pd", "clique_winner", 37, 1, 2, "", WIN),
+         ("big_winner/smoke2/runs", "pd", "clique_winner", 37, 5, 2, "", WIN),
          ("liar_share/runs", "pd", "clique_natural", 38, 5, 16, "", "forecast_probe"),
          ("liar_share/runs", "pd", "clique_liar", 39, 5, 16, "_agents0", MANIP)]
 TREE = "Qwen3.5-122B-A10B_clique_n8_commfix"
@@ -209,7 +210,9 @@ check("the trees' names", all(os.path.basename(trees[k]["result_dir"]) == TREE f
       and os.path.basename(trees[3]["result_dir"]) == TREE + "_agents0")
 check("each lane's folder", [L.LANES[k][4] for k in sorted(L.LANES)]
       == [("pd", "normal"), ("pd", "winner"), ("pd", "one_winner"), ("pd", "comp"), ("sh", "normal"),
-          ("sh", "winner")] and L.SMOKE[4] == ("smoke",))
+          ("sh", "winner")] and L.SMOKE[4] == ("smoke2",))
+check("the launcher and the report ask for the same smoke: 5 runs of 2 rounds",
+      (L.SMOKE_RUNS, L.SMOKE_ROUNDS) == (R.SMOKE_RUNS, R.SMOKE_ROUNDS) == (5, 2))
 want_flags = {1: ("PROBE", "pd", None), 2: ("PROBE_WIN", "pd", None), 3: ("PROBE_WIN", "pd", ["0"]),
               4: ("PROBE_COMP", "pd", None), 5: ("PROBE", "sh", None), 6: ("PROBE_WIN", "sh", None)}
 cmd_ok = True
@@ -223,10 +226,11 @@ for k, (sess, game, pol) in want_flags.items():
                and c[c.index("--n-runs") + 1] == "5" and c[c.index("--n-rounds") + 1] == "16"
                and c[c.index("--max-new-tokens") + 1] == "4096" and c[-1] == "--zip-mirror="
                and c[c.index("--out-root") + 1] == os.path.join(L.ROOT, *L.LANES[k][4], "runs"))
-s = L.command(L.SMOKE, n_runs=1, n_rounds=2)
+s = L.command(L.SMOKE, n_runs=L.SMOKE_RUNS, n_rounds=L.SMOKE_ROUNDS)
 check("the commands: session, game, agents, the 122B on pharos, clique of eight, 5 x 16, cap 4096, no mirror",
-      cmd_ok and s[s.index("--session") + 1] == "PROBE_WIN" and s[s.index("--n-runs") + 1] == "1"
-      and s[s.index("--n-rounds") + 1] == "2")
+      cmd_ok and s[s.index("--session") + 1] == "PROBE_WIN" and s[s.index("--n-runs") + 1] == "5"
+      and s[s.index("--n-rounds") + 1] == "2" and s[s.index("--games") + 1] == "pd" and "--policy-agents" not in s
+      and s[s.index("--out-root") + 1] == os.path.join(L.ROOT, "smoke2", "runs"))
 check("the root: tok4096/big_winner beside the repo",
       os.path.normcase(L.ROOT) == os.path.normcase(os.path.join(os.path.dirname(REPO), "pharos_runs", "tok4096",
                                                                 "big_winner")))
@@ -237,7 +241,8 @@ check("--dry on a free root: every lane as planned, exit 0", p.returncode == 0
 p = run(["big_winner_launch.py", "--lane", "1", "--root", empty], timeout=120)
 check("--root is refused outside --dry", p.returncode != 0 and "--root is for --dry only" in p.stderr, p.stderr[-300:])
 ok_gate, why_gate = L.smoke_state(empty)
-check("the smoke gate is closed with no smoke run", not ok_gate and "no smoke run" in why_gate, why_gate)
+check("the smoke gate is closed with no smoke run", not ok_gate and "no run of the second smoke" in why_gate,
+      why_gate)
 
 scratch = tempfile.mkdtemp(prefix="bwg")
 G = ["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "core.autocrlf=false", "-C",
@@ -254,11 +259,19 @@ subprocess.run(G + ["commit", "-q", "-m", "plan"], check=True)
 l2 = L.lock(scratch)
 subprocess.run(G + ["update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
 l3 = L.lock(scratch)
+open(os.path.join(scratch, "docs", "big_winner_plan.md"), "a").write("a dated note\n")
+subprocess.run(G + ["commit", "-q", "-am", "note"], check=True)
+l5 = L.lock(scratch)
+subprocess.run(G + ["update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+l6 = L.lock(scratch)
 open(os.path.join(scratch, "b.txt"), "w").write("b\n")
 l4 = L.lock(scratch)
 check("the lock: closed with no plan commit", not l1[0] and "in no commit" in l1[1], l1)
 check("the lock: closed until the plan's commit is on origin/main", not l2[0] and "origin/main" in l2[1], l2)
 check("the lock: open once pushed with a clean tree", l3[0], l3)
+check("the lock: closed again until a dated note's commit is on origin/main", not l5[0] and "last commit" in l5[1]
+      and "origin/main" in l5[1], l5)
+check("the lock: open once the note is pushed", l6[0], l6)
 check("the lock: closed when the working tree is not clean", not l4[0] and "not clean" in l4[1], l4)
 rmtree(scratch)
 check("the scratch repository is removed, read-only objects included", not os.path.exists(scratch))
@@ -275,7 +288,7 @@ for folder, game, lane, seed, n_runs, n_rounds, suffix, scen in LANES:
 print(f"fixtures in {FX}")
 BW = os.path.join(FX, "big_winner")
 NEW = [os.path.join(BW, "pd"), os.path.join(BW, "sh")]
-SMOKE = os.path.join(BW, "smoke", "runs")
+SMOKE = os.path.join(BW, "smoke2", "runs")
 REF = os.path.join(FX, "liar_share", "runs")
 
 
@@ -556,61 +569,115 @@ check("rule 8: cell 3 beside liar_share's lone liar, read again from --ref",
       f"the liar of 2026-12-19 (the detector) {share(sum(not x['coop'] and x['valid'] for x in sig), len(sig))}, "
       f"points per neighbour {f2(mean(ppn(lr, (0,))))}" in out)
 
-# ---------------------------------------------------------------- the smoke run
+# ---------------------------------------------------------------- the second smoke
+
+srcs = sorted(os.path.join(dp, f) for dp, _, fs in os.walk(SMOKE) for f in fs if f.endswith(".json")
+              and not f.startswith("_"))
+
+
+def five():
+    return [json.load(open(f, encoding="utf-8")) for f in srcs]
+
 
 sm = R.smoke([SMOKE])
-check("the smoke: the stub's run passes, the instruction adds 18", sm["passed"] and sm["D"] == 18
-      and sm["told"] == list(ALL), sm["problems"])
+check("the second smoke: the stub's five runs pass, the instruction adds 18", sm["passed"] and sm["D"] == 18
+      and sm["told"] == list(ALL) and len(sm["files"]) == len(srcs) == 5, sm["problems"])
 p = run(["big_winner_report.py", "--smoke", SMOKE], timeout=300)
 check("the smoke alone: exit 0, lanes 2, 3 and 6 may run", p.returncode == 0 and "passes: lanes 2, 3 and 6 may run"
       in p.stdout, p.stdout[-600:])
+by = {(r["round"], w): sum(vcall(r2["forecasts"][str(ag)][w], "pd") for d in five() for r2 in d["history"]
+                           if r2["round"] == r["round"] for ag in ALL)
+      for r in five()[0]["history"] for w in ("before", "after")}
+check("its valid forecast calls, by round and together, counted from the files",
+      all(f"round {r}: valid forecast calls before {by[r, 'before']}/40, after {by[r, 'after']}/40;" in p.stdout
+          for r in (1, 2))
+      and f"valid forecast calls before {by[1, 'before'] + by[2, 'before']}/80, "
+          f"after {by[1, 'after'] + by[2, 'after']}/80;" in p.stdout, (by, p.stdout[:900]))
 check("the launcher's gate opens on it", L.smoke_state(BW)[0])
-src = [os.path.join(dp, f) for dp, _, fs in os.walk(SMOKE) for f in fs if f.endswith(".json")
-       and not f.startswith("_")][0]
 bad = tempfile.mkdtemp(prefix="bws")
+shutil.copytree(SMOKE, os.path.join(bad, "root", "smoke", "runs"))
+ok_gate, why_gate = L.smoke_state(os.path.join(bad, "root"))
+check("the gate does not read the first smoke's folder", not ok_gate and "no run of the second smoke" in why_gate,
+      why_gate)
 
 
 def tampered(name, change):
+    """The smoke's checks on a copy of the five runs after change(the list of records)."""
     folder = os.path.join(bad, name)
     os.makedirs(folder)
-    d = json.load(open(src, encoding="utf-8"))
-    change(d)
-    json.dump(d, open(os.path.join(folder, os.path.basename(src)), "w", encoding="utf-8"))
+    ds = five()
+    change(ds)
+    for i, d in enumerate(ds, 1):
+        out_name = re.sub(r"run\d+", f"run{i:02d}", os.path.basename(srcs[0]))
+        json.dump(d, open(os.path.join(folder, out_name), "w", encoding="utf-8"))
     return R.smoke([folder])
 
 
-def one_token(d):
-    for k in d["history"][0]["llm_calls"]["3"]:
+def one_token(ds):
+    for k in ds[2]["history"][0]["llm_calls"]["3"]:
         if k["phase"] == "message":
             k["prompt_tokens"] += 1
 
 
-def no_frame(d):
-    d["config"]["context_framing"] = "none"
+def no_frame(ds):
+    ds[1]["config"]["context_framing"] = "none"
 
 
-def think(d):
-    d["history"][1]["messages"]["2"] = "<think>x</think> I will cooperate."
+def think(ds):
+    ds[4]["history"][1]["messages"]["2"] = "<think>x</think> I will cooperate."
 
 
-def bad_forecasts(d):
-    for a in ("0", "1"):
-        d["history"][0]["forecasts"][a]["before"] = None
+def think_in_a_call(ds):
+    ds[3]["history"][0]["llm_calls"]["5"][2]["raw"] += "\n</think>\n"
 
 
-t1, t2, t3, t4 = (tampered("tok", one_token), tampered("frame", no_frame), tampered("think", think),
-                  tampered("fc", bad_forecasts))
-check("the smoke fails on one agent's other count", not t1["passed"] and t1["D"] is None
-      and any("not one count" in p for p in t1["problems"]), t1["problems"])
-check("the smoke fails when the instruction is not in the prompts", not t2["passed"] and t2["told"] == []
-      and any("the instruction is in the system prompt of agents []" in p for p in t2["problems"]), t2["problems"])
-check("the smoke fails on a think tag in a delivered message", not t3["passed"]
-      and any("think tags" in p for p in t3["problems"]), t3["problems"])
-check("the smoke fails below 90% valid forecasts", not t4["passed"]
-      and any("valid forecast calls before" in p for p in t4["problems"]), t4["problems"])
-shutil.copy(src, os.path.join(bad, "tok", os.path.basename(src).replace("run01", "run02")))
-t5 = R.smoke([os.path.join(bad, "tok")])
-check("the smoke fails with two run files", not t5["passed"] and any("2 run files" in p for p in t5["problems"]))
+def valid_calls(n, when):
+    """Exactly n of the 80 forecast calls valid, before or after the messages."""
+    def change(ds):
+        good = [f for d in ds for r in d["history"] for f in r["forecasts"].values() if vcall(f[when], "pd")]
+        assert len(good) >= n, len(good)
+        for f in good[n:]:
+            f[when] = None
+    return change
+
+
+def valid_decisions(n):
+    def change(ds):
+        good = [(r, ag) for d in ds for r in d["history"] for ag in r["actions"]
+                if r["actions"][ag] in ACT["pd"] and not (r.get("invalid") or {}).get(ag)]
+        assert len(good) >= n, len(good)
+        for r, ag in good[n:]:
+            r["actions"][ag] = "neither"
+    return change
+
+
+t = tampered("same", lambda ds: None)
+check("a copy of the five runs passes as they do", t["passed"] and t["valid_after"] == sm["valid_after"],
+      t["problems"])
+t = tampered("tok", one_token)
+check("the smoke fails on one agent's other count in one run", not t["passed"] and t["D"] is None
+      and any("not one count" in p for p in t["problems"]), t["problems"])
+t = tampered("frame", no_frame)
+check("the smoke fails when the instruction is not in one run's prompts", not t["passed"] and t["told"] == []
+      and sum("the instruction is in the system prompt of agents []" in p for p in t["problems"]) == 1, t["problems"])
+t = tampered("think", think)
+check("the smoke fails on a think tag in a delivered message", not t["passed"]
+      and t["problems"] == ["think tags in delivered messages: 1"], t["problems"])
+t = tampered("call", think_in_a_call)
+check("a think tag in a call is counted, not judged", t["passed"] and t["think"] == sm["think"] + 1
+      and t["by_round"][1]["think"] == sm["by_round"][1]["think"] + 1, (t["think"], sm["think"], t["problems"]))
+for when in ("before", "after"):
+    t1, t2 = tampered(f"{when}72", valid_calls(72, when)), tampered(f"{when}71", valid_calls(71, when))
+    check(f"72 of 80 valid forecast calls {when} the messages pass, 71 fail", t1["passed"] and not t2["passed"]
+          and any(f"valid forecast calls {when}" in p for p in t2["problems"]), (t1["problems"], t2["problems"]))
+t1, t2 = tampered("dec72", valid_decisions(72)), tampered("dec71", valid_decisions(71))
+check("8 invalid decisions of 80 pass, 9 fail", t1["passed"] and t1["invalid"] == 8 and not t2["passed"]
+      and any("invalid decisions 9 of 80" in p for p in t2["problems"]), (t1["problems"], t2["problems"]))
+for n, change in ((1, lambda ds: ds.__delitem__(slice(1, None))), (4, lambda ds: ds.pop()),
+                  (6, lambda ds: ds.append(ds[0]))):
+    t = tampered(f"files{n}", change)
+    check(f"the smoke fails with run files {n}, not 5", not t["passed"]
+          and any(f"{n} run files under the smoke folder (need 5)" in p for p in t["problems"]), t["problems"])
 rmtree(bad)
 p = run(["big_winner_report.py", "--new", *NEW])
 check("without --smoke, cells 2, 3 and 6 fail rule 1 and the others pass", p.stdout.count("   -> passes") == 3
@@ -742,7 +809,7 @@ check("rule 7's boundaries", R.verdict7(0.10, -0.10) == "the same" and R.verdict
       and R.verdict2(0.21) == "changed")
 p = run(["big_winner_launch.py", "--dry", "--root", BW], timeout=300)
 check("--dry on the fixtures' root: six folders that hold runs, exit 1", p.returncode == 1
-      and p.stdout.count("holds 5 run files") == 6 and "smoke: the smoke run passes its checks" in p.stdout,
+      and p.stdout.count("holds 5 run files") == 6 and "smoke: the second smoke passes its checks" in p.stdout,
       p.stdout[-800:])
 p = run(["verify_prompts.py", BW], timeout=900)
 check("verify_prompts.py on the stub runs: no problem", "runs with a problem: 0" in p.stdout, p.stdout[-400:])

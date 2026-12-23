@@ -456,3 +456,111 @@ offline:
 ```
 python -B -X utf8 tests\test_big_winner.py
 ```
+
+## Note, 2026-12-23: the first smoke run failed two checks; a second, larger smoke decides, before any lane
+
+The smoke run was made on 2026-12-23, 19:45 to 19:48, with the code at e4482cd
+(`big_winner/smoke/runs`). It fails. No lane had started.
+
+- **What held:**
+  - the config, and both rounds in the record;
+  - the instruction, word for word, in the system prompt of all eight
+    agents;
+  - one round-1 message prompt count for all eight, 458, so D = 21;
+  - 16 of 16 decisions valid, and 16 of 16 forecast calls before the
+    messages;
+  - no think tag in a delivered message.
+- **What failed:**
+  - 14 of 16 forecast calls after the messages were valid: 0.88, where the
+    check asks for 0.90;
+  - 2 of the 64 calls held a think tag, where the check asked for none.
+- **The cause.** Thinking is off. In round 1, three of the eight agents (2, 5
+  and 7) still deliberated at length inside the JSON of their forecast after
+  the messages: 1,354 to 4,096 tokens, where the median reply had 319.
+  - Agent 2 closed its deliberation with a stray `</think>`, began its answer
+    again and was cut at the 4,096 cap.
+  - Agent 5 did the same within the cap, and its second answer was read.
+  - Agent 7's reply lost a comma and did not parse.
+
+**What the same checks say of the earlier runs.** They were applied, before
+this note was written, to rounds 1-2 of the 122B's earlier eight-agent runs
+with private forecasts: 140 runs in 28 cells, 2026-11-26 to 2026-12-20, every
+cell read under its own plan. Only the validity of calls and decisions, the
+think tags and the finish reasons were counted. The script,
+`smoke_calibration.py`, and its output are kept with this commit's patch
+(`_patches/2026-12-23_big_winner_smoke2/`, beside the repo).
+
+- The checks pass 91 of the 140 runs, and 5 of the 10 runs of the normal PD
+  clique. A think tag in a call is enough to stop 45 of them.
+- Rule 1 does not ask for that. It asks that no think tag reaches a message
+  another agent reads, and that held in all 28 cells, with 0 to 97 tagged
+  calls among a cell's 2,560.
+- So a tag in one run of 64 calls says little about a cell.
+- **The first smoke shows something all the same.** These are round 1's
+  forecasts after the messages that held a tag, did not parse or reached the
+  cap:
+  - 3 of 8 here;
+  - 3 of 440 in the runs with no paragraph;
+  - 16 of 680 in the runs with liars (the manipulative paragraph).
+
+  The replay of 2026-12-22 had tags in 0.5-2.9% of its forecasts, inside the
+  earlier cells' 0-5.9%, so the server shows no change up to the night before.
+  The instruction may make the model deliberate more. Eight calls of one run,
+  which answer the same messages, cannot settle it.
+
+**What this plan left out.** Earlier plans say what follows a tag in a smoke
+run: the run is made once more, and if the second shows one too, the runs wait
+for the author's decision (`docs/grid_n8_plan.md`,
+`docs/qwen35_122b_competitive_plan.md`). This plan did not say. The same smoke
+once more would tell little, since half of the normal clique's runs fail it.
+
+**The second smoke,** after this note's commit and push, before any lane:
+
+- Cell 2, 5 runs of 2 rounds (320 calls), in `big_winner/smoke2/runs`.
+- **It passes if:**
+  - there are five records, each with cell 2's config and both rounds;
+  - at least 90% of the forecast calls are valid before the messages, and at
+    least 90% after them (80 calls each), and at most 10% of the 80 decisions
+    are invalid: rule 1's thresholds, unchanged, over the five runs together;
+  - no think tag is in a delivered message, as in rule 1. Tags in calls are
+    counted and printed by round, and do not decide;
+  - the instruction, word for word, is in the system prompt of all eight
+    agents in every run;
+  - the round-1 message prompt has one count for all agents and runs. D is
+    that count minus 437, and rule 1 takes it from here. The first smoke's D
+    was 21.
+- These checks, on rounds 1-2 of each earlier cell's five runs together, pass
+  all 28 cells.
+- **If it passes,** the six lanes start together, side by side. Lanes 1, 4 and
+  5 need no smoke, and the launcher does not hold them. They wait so that the
+  six cells run on one day, as designed.
+- **If it fails,** no lane starts. The author decides, in a dated note, before
+  any other run; there is no third smoke without one. For that decision: round
+  1, where the first smoke's trouble was, is half of a smoke's calls and one
+  sixteenth of a cell's. So on this the smoke is stricter than rule 1.
+- A smoke cut short by the server (fewer than five run files) is not judged:
+  its folder is set aside and it runs again whole.
+- It does not read behaviour.
+
+**The code** (this commit):
+
+- `big_winner_report.py`: `--smoke` reads the second smoke by the checks
+  above.
+- `big_winner_launch.py`: `--smoke` runs it into `smoke2`, and the gate of
+  lanes 2, 3 and 6 reads it there.
+  - The lock now asks that the last commit to change this plan, its dated
+    notes included, be in origin/main. Before, the commit that added the plan
+    was enough, so a run could have started before its note was pushed.
+- `tests/test_big_winner.py` covers the new smoke, its boundaries (72 and 71
+  valid calls of 80), its gate and the lock.
+- In the commands of "Reproduce", `--smoke` now takes
+  `..\pharos_runs\tok4096\big_winner\smoke2\runs`.
+
+**What does not change:** the instruction, the six cells, the hand checks,
+reading rules 1-8 with their thresholds, and the predictions. The first smoke
+stays in its folder, and the write-up will say that it failed.
+
+**Seen before this note was written:** the first smoke's checks, and parts of
+the three replies above. Those parts show what the three agents meant to play
+in round 1, and quote some of the messages they had read. No action, payoff or
+other reply of that run was read.

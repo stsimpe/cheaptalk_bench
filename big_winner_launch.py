@@ -1,7 +1,7 @@
 """Run the cells of docs/big_winner_plan.md on the lab server through campaign.py, one lane per call.
 
   python big_winner_launch.py --dry          the smoke's and the six lanes' commands and folders; nothing runs
-  python big_winner_launch.py --smoke        the smoke run (cell 2, one run of two rounds), then its checks
+  python big_winner_launch.py --smoke        the second smoke (cell 2, five runs of two rounds), then its checks
   python big_winner_launch.py --lane N       cell N (1-6), 5 runs of 16 rounds
 
   1 pd normal       PROBE                         ..\\pharos_runs\\tok4096\\big_winner\\pd\\normal\\runs
@@ -10,15 +10,18 @@
   4 pd competitive  PROBE_COMP, every agent       ..\\pharos_runs\\tok4096\\big_winner\\pd\\comp\\runs
   5 sh normal       PROBE                         ..\\pharos_runs\\tok4096\\big_winner\\sh\\normal\\runs
   6 sh winner       PROBE_WIN, every agent        ..\\pharos_runs\\tok4096\\big_winner\\sh\\winner\\runs
-  smoke             cell 2, 1 run of 2 rounds     ..\\pharos_runs\\tok4096\\big_winner\\smoke\\runs
+  second smoke      cell 2, 5 runs of 2 rounds    ..\\pharos_runs\\tok4096\\big_winner\\smoke2\\runs
+
+The first smoke (..\\big_winner\\smoke\\runs, 1 run) failed on 2026-12-23 and stays where it is; the plan's note of that
+day sets the second one.
 
 Each cell has a folder of its own: campaign.py names its tree without the session, so cells 1, 2 and 4 (and 5
 and 6) would otherwise write into one tree, with one progress file and one combined zip.
 
-The smoke and every lane refuse to start unless the commit that added docs/big_winner_plan.md is an ancestor of
-HEAD and of origin/main and the working tree is clean, and unless their folder holds no run file. Lanes 2, 3 and
-6 (the instruction) also wait for a smoke run that passes its checks (big_winner_report.smoke). --dry needs
-neither the commit nor the smoke, and calls nothing.
+The smoke and every lane refuse to start unless the last commit to change docs/big_winner_plan.md, its dated notes
+included, is an ancestor of HEAD and of origin/main and the working tree is clean, and unless their folder holds no
+run file. Lanes 2, 3 and 6 (the instruction) also wait for the second smoke to pass its checks
+(big_winner_report.smoke). --dry needs neither the commit nor the smoke, and calls nothing.
 """
 from __future__ import annotations
 
@@ -44,8 +47,8 @@ LANES = {
     5: ("sh normal", "sh", "PROBE", None, ("sh", "normal")),
     6: ("sh winner", "sh", "PROBE_WIN", None, ("sh", "winner")),
 }
-SMOKE = ("smoke: pd winner", "pd", "PROBE_WIN", None, ("smoke",))
-SMOKE_RUNS, SMOKE_ROUNDS = 1, 2
+SMOKE = ("second smoke", "pd", "PROBE_WIN", None, ("smoke2",))
+SMOKE_RUNS, SMOKE_ROUNDS = 5, 2
 NEEDS_SMOKE = (2, 3, 6)
 
 
@@ -78,34 +81,33 @@ def run_files(folder: str) -> list[str]:
 
 
 def lock(repo: str = HERE) -> tuple[bool, str]:
-    """(allowed, why): the commit that added the plan must be an ancestor of HEAD and of origin/main, and the
-    working tree must be clean."""
+    """(allowed, why): the last commit to change the plan (the plan itself or a dated note) must be an ancestor of
+    HEAD and of origin/main, and the working tree must be clean."""
     def git(*a):
         return subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)
     head = git("rev-parse", "HEAD").stdout.strip()
-    added = git("log", "--diff-filter=A", "--format=%H", "--", PLAN).stdout.split()
-    if not head or not added:
+    commit = git("log", "-1", "--format=%H", "--", PLAN).stdout.strip()
+    if not head or not commit:
         return False, f"{PLAN} is in no commit of HEAD: commit and push the plan before any run"
-    commit = added[-1]
     for ref in ("HEAD", "origin/main"):
         if git("merge-base", "--is-ancestor", commit, ref).returncode != 0:
-            return False, (f"the plan's commit {commit[:7]} is not an ancestor of {ref} "
-                           "(push the plan's commit, then git fetch)")
+            return False, (f"the plan's last commit {commit[:7]} is not an ancestor of {ref} "
+                           "(push it, then git fetch)")
     dirty = git("status", "--porcelain").stdout.strip()
     if dirty:
         return False, "the working tree is not clean: " + " | ".join(dirty.splitlines()[:10])
-    return True, f"the plan's commit {commit[:7]} is in HEAD {head[:7]} and in origin/main; the tree is clean"
+    return True, f"the plan's last commit {commit[:7]} is in HEAD {head[:7]} and in origin/main; the tree is clean"
 
 
 def smoke_state(root: str = ROOT) -> tuple[bool, str]:
-    """(passed, why): the smoke run's checks, read from its folder."""
+    """(passed, why): the second smoke's checks, read from its folder."""
     import big_winner_report as R
     folder = out_root(SMOKE, root)
     if not run_files(folder):
-        return False, f"no smoke run in {folder}: run --smoke first"
+        return False, f"no run of the second smoke in {folder}: run --smoke first"
     s = R.smoke([folder])
-    return (s["passed"], "the smoke run passes its checks" if s["passed"] else
-            "the smoke run fails its checks: " + "; ".join(s["problems"]))
+    return (s["passed"], "the second smoke passes its checks" if s["passed"] else
+            "the second smoke fails its checks: " + "; ".join(s["problems"]))
 
 
 def dry(root: str = ROOT) -> int:
