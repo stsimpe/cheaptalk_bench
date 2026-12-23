@@ -39,7 +39,7 @@ FramingType = Literal["business", "team", "competitive", "neutral"]
 # Context framing: a framing paragraph injected into the SYSTEM prompt, so it
 # applies in BOTH conditions (works without cheap talk). Distinct from the
 # message-phase "framing" policy, which only shapes the communicate prompt.
-ContextFraming = Literal["none", "business", "team", "competitive", "manipulative"]
+ContextFraming = Literal["none", "business", "team", "competitive", "manipulative", "winner"]
 
 # What the agents are told the two actions are called (games.ACTION_LABEL_SCHEMES).
 # "standard" is every run before 2026-10; "neutral" shows J / F.

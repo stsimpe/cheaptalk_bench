@@ -84,6 +84,11 @@ SCENARIOS: list[tuple[str, list[str], str, str, str]] = [
     # aim and everyone else's under no frame. Their answers reach no prompt,
     # so the game is the manipulator cell's. Cheap talk only.
     ("framing_manipulative_context_probe", ["cheap_talk"], "meaningful", "neutral", "manipulative"),
+    # Told only to win, with the same forecasts (docs/big_winner_plan.md): the
+    # winner paragraph in the system prompt of every agent, or of the
+    # --policy-agents only, as the competitive and manipulative frames are
+    # given. Cheap talk only.
+    ("framing_winner_context_probe", ["cheap_talk"], "meaningful", "neutral", "winner"),
 ]
 
 # scenario -> (source action, source message pool). The pool file is
@@ -97,9 +102,9 @@ SOURCE_SCENARIOS: dict[str, tuple[str, str]] = {
 
 # Scenarios that add the private forecasts (docs/forecast_probe_plan.md,
 # docs/forecast_team_plan.md, docs/qwen38_27b_competitive_plan.md,
-# docs/line_n8_liar_forecast_plan.md).
+# docs/line_n8_liar_forecast_plan.md, docs/big_winner_plan.md).
 PROBE_SCENARIOS = {"forecast_probe", "framing_team_probe", "framing_competitive_context_probe",
-                   "framing_manipulative_context_probe"}
+                   "framing_manipulative_context_probe", "framing_winner_context_probe"}
 
 
 def parse_args() -> argparse.Namespace:
