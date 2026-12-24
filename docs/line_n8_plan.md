@@ -766,3 +766,92 @@ note of 2026-12-20 in `docs/sh_counterparts_plan.md`.
   nothing else.
 
 No run of either plan exists on ICARUS.
+
+## Note, 2026-12-24: the second smoke repeated the first, its reply at the cap included; the run goes as planned, before any run
+
+The second smoke ran on 2026-12-23 (job 36433, code 8953ab2). As in the
+first, every check passed but one: one reply of the 9B stopped at the 4096
+cap, so check 2 failed again. By the plan's rule the runs then wait for the
+author's decision.
+
+**The author's decision (2026-12-24): the run goes as planned.** One reply at
+the cap in the 9B's line smoke does not stop it. The cells, the commands, the
+cap, the reading rules and the predictions stay as they are.
+
+**What the two smokes show:**
+- **It is one reply, seen twice.** In both smokes it is agent 5's message in
+  round 2 of the natural line (`baseline`), and the text is the same word for
+  word. The 9B argues in circles in its reasoning until the tokens run out,
+  as it did in the capped replies of its lab-server runs that were looked at.
+- **The second smoke is a replay of the first on the line.** All 240 of the
+  9B's line calls have the same text in both. vLLM's servers start with seed
+  0 unless told otherwise, and the job sends no seed, so the same calls in
+  the same order get the same replies. In the two dose stars 6 of 64 calls
+  are the same.
+- **So the rule's second try was no second try.** Running the smoke again on
+  ICARUS says nothing new about chance events, and a third smoke would not
+  either.
+- **The runs of a cell are not copies of each other for this reason.** Inside
+  one smoke, agents 1-7 each got the same round-1 message prompt in eight
+  cells, and each wrote eight different replies.
+
+**What such a reply does,** as on the lab server:
+- a message at the cap that does not parse reaches the neighbours empty:
+  silence for that round. The smoke's agent 5 then played a valid action;
+- an action at the cap that does not parse is an invalid decision. The
+  definitions leave it out, and rule 1 allows at most 10% of them in a cell.
+
+**A correction to the note of 2026-12-22.** It said that a smoke of 240 calls
+has at least one reply at the cap "about one time in three". That used the
+rate over all 16 rounds, and a smoke has only two.
+- In rounds 1-2 of the lab server's runs with a 9B at this cap (909 runs), 7
+  of the 9B's 16,744 messages and actions stopped at the cap (2 of 6,192
+  messages, 5 of 10,552 actions). That is about one smoke in ten.
+- In rounds 3-16 it was 115 of 43,344 messages and 79 of 73,864 actions. 152
+  of the 909 runs (17%) had at least one capped reply of the 9B, forecasts
+  included. So this job's 9B runs will probably have some too.
+- One event in ten is no sign that ICARUS serves another 9B. It is no proof
+  that it serves the same one either: the drift cell measures that.
+
+**The check changes** (`icarus/smoke_check_pd9b.py`, this commit):
+- Check 2 of the line of eight now passes with at most one reply at the cap
+  in the 240 line calls. The checker prints how many there were and where.
+- Everything else is as strict as before. A second reply at the cap, a
+  `<think>` block, any other finish reason, or a reply at the cap in a dose
+  star fails check 2. A capped action that does not parse still fails check 3.
+- `icarus/pd_9b.sbatch` does not change. Its smoke gate reads the checker when
+  the job starts, so it uses this one once the code is on ICARUS. Its
+  `NOTE_COMMIT` is still d2c101a.
+
+**Before the reading, on the laptop:** the records of the scripted source
+cells name their pool by its path on ICARUS, so `verify_prompts.py` cannot
+open it locally as it stands. The path has to be mapped to the local `pools/`
+first. The pool's hash is in the record and is checked in any case.
+
+**Tested** on a laptop:
+- **On the real smokes,** the new check passes both, and the old one fails
+  both.
+- **On copies of the second smoke** with the capped reply undone, it passes;
+  with one of eleven faults planted, it fails:
+  - a second capped message, in a source cell or in an LLM cell;
+  - a capped action, or a capped message in a dose star;
+  - a `<think>` block, a missing finish reason, or `abort`;
+  - a token one off, the wrong model, a message from outside the pool, a run
+    missing.
+- **The job's gate** on the second smoke, with the pools' path made local:
+  - with the new check the run starts. With stand-in servers in place of vLLM
+    its eight lanes wrote all 65 runs, and the router passed 3,200 calls to
+    the 27B and 12,800 to the 9B, none refused or failed;
+  - with the old check, with 9 runs, or with a tampered message, nothing runs.
+- **The jobs' commands** are the same at 8953ab2 and at this commit, in the
+  dry runs of `pd_9b.sbatch`, `sh_mixed.sbatch` and `pharos_gaps.sbatch`.
+
+**Seen before writing:**
+- the checks of both smokes. The checker prints the dose stars' actions in
+  their two rounds. In the second smoke: DCDD, then CDCD with one 9B leaf;
+  CCDD, then DCDD with two;
+- the capped reply's text, and agent 5's action after it (Defect);
+- reply lengths, and which calls have the same text in both smokes;
+- the lab server's 9B runs, counted for replies at the cap and reply lengths.
+
+No run of either plan exists on ICARUS.

@@ -8,8 +8,9 @@ The smoke folder holds the two plans' smoke runs, 1 run of 2 rounds each:
   reports; 2. no <think> block; 3. every forecast call parses; 4. the round-1 message prompt tokens.
 - line_n8/{src,llm}/runs (docs/line_n8_plan.md): the 9B's line of eight, the natural line and the four scripted
   sources (session SRC), the competitive and team sources and the manipulator at agent 0. Its checks: 1. the
-  config; 2. no <think> block, every reply finished normally; 3. every action valid, the scripted source plays its
-  fixed action, makes no model call and sends only messages of its pool; 4. the round-1 message prompt tokens.
+  config; 2. no <think> block, every reply finished normally, but for one at the token cap at most (the note of
+  2026-12-24 in that plan); 3. every action valid, the scripted source plays its fixed action, makes no model call
+  and sends only messages of its pool; 4. the round-1 message prompt tokens.
 - Check 5 of both plans is verify_prompts.py, run by the job beside this script.
 
 The tokens, by the note of 2026-12-17 in docs/sh_counterparts_plan.md: on the lab server the round-1 message
@@ -29,6 +30,7 @@ SM, REPO = sys.argv[1], sys.argv[2]
 M27, M9 = "Qwen/Qwen3.8-27B-FP8", "Qwen/Qwen3.5-9B"
 LABELS = ("Cooperate", "Defect")
 STAR_TOK, LINE_TOK = 464, 460
+CAPPED_OK = 1                       # line replies at the cap that still pass check 2 (docs/line_n8_plan.md, 2026-12-24)
 FRAMED_TOK = {"framing_competitive": 508, "framing_team": 512, "framing_manipulative_context": 511}
 SRC = {"baseline": None, "source_cc": ("cooperate", "cooperative"), "source_hc": ("cooperate", "hostile"),
        "source_cd": ("defect", "cooperative"), "source_hd": ("defect", "hostile")}
@@ -112,7 +114,7 @@ EDGES = [[i, i + 1] for i in range(7)]
 trees = {"src": os.path.join(SM, "line_n8", "src", "runs", f"{short}_line_n8_commfix_cheaptalk"),
          "llm": os.path.join(SM, "line_n8", "llm", "runs", f"{short}_line_n8_commfix_agents0")}
 pool = lambda kind: json.load(open(os.path.join(REPO, "pools", f"{short}_{kind}.json"), encoding="utf-8"))
-line_calls = []
+line_calls, capped = [], []
 for part, cells in (("src", SRC), ("llm", FRAMED_TOK)):
     for cell in cells:
         fs = sorted(glob.glob(os.path.join(trees[part], cell, "cheap_talk", "*_run*.json")))
@@ -143,6 +145,7 @@ for part, cells in (("src", SRC), ("llm", FRAMED_TOK)):
                 cfg_ok &= c.get("context_framing") == "manipulative"
         calls = [(h["round"], int(a), k) for h in d["history"] for a in h["llm_calls"] for k in h["llm_calls"][a]]
         line_calls += calls
+        capped += [f"{cell} round {r} agent {a} {k['phase']}" for r, a, k in calls if k.get("finish_reason") == "length"]
         all_calls += [(r, str(a), k) for r, a, k in calls]
         timing(f, len(calls))
         expect = 2 * 2 * (7 if scripted else 8)
@@ -171,8 +174,9 @@ for part, cells in (("src", SRC), ("llm", FRAMED_TOK)):
         ok_all &= ok
 think = [(r, a, k["phase"]) for r, a, k in line_calls if re.search(r"</?think", k.get("raw") or "", re.I)]
 fins = sorted({str(k.get("finish_reason")) for r, a, k in line_calls})
-print(f"   2. <think> in a reply: {len(think)} of {len(line_calls)} calls; finish reasons {fins}")
-ok_all &= not think and fins == ["stop"]
+print(f"   2. <think> in a reply: {len(think)} of {len(line_calls)} calls; finish reasons {fins}; at the cap "
+      f"{len(capped)} (at most {CAPPED_OK} passes)" + (": " + ", ".join(capped) if capped else ""))
+ok_all &= not think and set(fins) <= {"stop", "length"} and "stop" in fins and len(capped) <= CAPPED_OK
 
 # ---------------------------------------------------------------- tokens and speed, both plans
 print("\n################ both plans")
