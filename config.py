@@ -55,6 +55,11 @@ DEFAULT_MODELS: dict[str, str] = {
 }
 
 
+# The output cap of a call that thinks (docs/thinking_plan.md), thinking
+# included: four times the 4,096 of the lab server's other calls.
+THINKING_MAX_TOKENS = 16384
+
+
 @dataclass
 class ModelConfig:
     """Which model, with what sampling params. All agents share this, unless
@@ -136,6 +141,14 @@ class ExperimentConfig:
     # call of such a run records the model the server says answered it. None
     # (the default) is every earlier run: all agents use `model`.
     agent_models: dict[int, str] | None = None
+    # Thinking (docs/thinking_plan.md): the agents whose every call, private
+    # forecasts included, runs with the model's thinking mode on, and the
+    # output cap of those calls (max_tokens stays the cap of the others). The
+    # prompts are the same for everyone, and no prompt says who thinks. The
+    # thinking is recorded with its call and reaches no prompt. None (the
+    # default) is every earlier run: no agent thinks.
+    thinking_agents: list[int] | None = None
+    thinking_max_tokens: int = 0
     # Scripted source (the contagion experiment, docs/contagion_plan.md). The
     # agent `source_agent` makes no model call: it plays `source_action`
     # ("cooperate" or "defect") every round and sends a message drawn from the

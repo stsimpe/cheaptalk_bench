@@ -23,8 +23,9 @@ from __future__ import annotations
 import os
 import time
 from abc import ABC, abstractmethod
+from dataclasses import replace
 
-from openai import OpenAI, RateLimitError, APIError, APIConnectionError
+from openai import OpenAI, RateLimitError, APIError, APIConnectionError, Timeout
 from dotenv import load_dotenv
 
 from config import ModelConfig
@@ -74,6 +75,8 @@ class OpenAICompatibleClient(LLMClient):
     # client of the run, so each call also records the model the server says
     # answered it ("model" in last_meta). Off, the record is as before.
     record_served_model: bool = False
+    # Attempts the last answered call took (1 = the first one was answered).
+    attempts: int = 0
 
     def __init__(self, cfg: ModelConfig):
         self.cfg = cfg
@@ -85,6 +88,16 @@ class OpenAICompatibleClient(LLMClient):
         self.client = OpenAI(api_key=api_key, base_url=self.BASE_URL)
         self.session_tokens: int = 0
         self.session_calls: int = 0
+
+    def _answer(self, choice) -> str:
+        """The text of the reply that the agent is given: all of it, except in
+        PharosThinkingClient, which sets the thinking apart."""
+        return choice.message.content or ""
+
+    def _final(self, err: Exception) -> bool:
+        """Whether an error is worth no second attempt. Here none is final;
+        PharosThinkingClient, which waits longer, knows some that are."""
+        return False
 
     def generate(self, system: str, user: str) -> str:
         last_err: Exception | None = None
@@ -103,6 +116,7 @@ class OpenAICompatibleClient(LLMClient):
                 if resp.usage is not None:
                     self.session_tokens += int(getattr(resp.usage, "total_tokens", 0) or 0)
                 self.session_calls += 1
+                self.attempts = attempt + 1
                 usage = resp.usage
                 self.last_meta = {
                     "prompt_tokens": getattr(usage, "prompt_tokens", None) if usage else None,
@@ -113,7 +127,7 @@ class OpenAICompatibleClient(LLMClient):
                     self.last_meta["model"] = getattr(resp, "model", None)
                 if self.cfg.request_delay_s > 0:
                     time.sleep(self.cfg.request_delay_s)
-                return resp.choices[0].message.content or ""
+                return self._answer(resp.choices[0])
 
             except RateLimitError as e:
                 msg = str(e)
@@ -135,6 +149,8 @@ class OpenAICompatibleClient(LLMClient):
                 time.sleep(wait)
 
             except (APIConnectionError, APIError) as e:
+                if self._final(e):
+                    raise RuntimeError(f"The server refuses the request: {e}") from e
                 wait = 2 * (2 ** attempt)
                 last_err = e
                 print(
@@ -197,6 +213,67 @@ class PharosClient(OpenAICompatibleClient):
     def __init__(self, cfg: ModelConfig):
         self.BASE_URL = os.environ.get("PHAROS_BASE_URL", self.DEFAULT_BASE_URL)
         super().__init__(cfg)
+
+
+class PharosThinkingClient(PharosClient):
+    """The same server and model with the thinking mode on (docs/thinking_plan.md).
+
+    Its requests differ from PharosClient's in the switch and, through the
+    runner, in the output cap. What the model thinks is kept apart from what
+    it answers: generate() returns the answer alone, so the parser, the
+    messages and the history never hold a word of the thinking, and last_meta
+    carries it to the record ("thinking", with the field it came in).
+
+    A server with a reasoning parser returns the thinking in a field of its
+    own: message.reasoning, or reasoning_content before vLLM renamed it. One
+    without a parser leaves it at the head of the content, up to the closing
+    </think>; the chat template opens the tag, so the reply holds only the
+    close. An answer cut inside the thinking comes back empty: a draft among
+    the thoughts is never read as the answer.
+
+    Every failed attempt is counted ("attempts"). The SDK's own silent
+    retries are off: if the server dropped long calls, only the short
+    thoughts would survive, and nothing in the record would show it.
+
+    A run that dies loses hours, so the client tries for about 8 minutes
+    when the server is away (510 s of waiting before the ninth attempt). A
+    request the server refuses, such as a cap above its context length, is
+    not sent again.
+    """
+    EXTRA_BODY = {"chat_template_kwargs": {"enable_thinking": True}}
+    TIMEOUT = Timeout(1200.0, connect=10.0)
+    MAX_RETRIES = 8
+
+    def __init__(self, cfg: ModelConfig):
+        super().__init__(replace(cfg, max_retries=max(cfg.max_retries, self.MAX_RETRIES)))
+        self.client = self.client.with_options(timeout=self.TIMEOUT, max_retries=0)
+
+    def _final(self, err: Exception) -> bool:
+        return getattr(err, "status_code", None) in (400, 401, 403, 404, 422)
+
+    def generate(self, system: str, user: str) -> str:
+        t0 = time.time()
+        answer = super().generate(system, user)
+        self.last_meta.update(attempts=self.attempts, seconds=round(time.time() - t0, 1))
+        return answer
+
+    def _answer(self, choice) -> str:
+        content = choice.message.content or ""
+        thinking, source = None, None
+        for name in ("reasoning", "reasoning_content"):
+            if getattr(choice.message, name, None):
+                thinking, source = getattr(choice.message, name), name
+                break
+        if thinking is None:
+            head, tag, tail = content.partition("</think>")
+            if tag:
+                thinking, source, content = head, "content", tail
+            elif choice.finish_reason == "length":
+                thinking, source, content = content, "content", ""
+        if thinking is not None:
+            thinking = thinking.strip().removeprefix("<think>").strip()
+        self.last_meta.update(thinking=thinking or None, thinking_from=source)
+        return content
 
 
 class LocalTransformersClient(LLMClient):
@@ -371,7 +448,13 @@ class LocalTransformersClient(LLMClient):
         return text
 
 
-def make_client(cfg: ModelConfig) -> LLMClient:
+def make_client(cfg: ModelConfig, thinking: bool = False) -> LLMClient:
+    """`thinking` asks for the model's thinking mode (docs/thinking_plan.md),
+    which only the pharos client has here; every other call is as before."""
+    if thinking:
+        if cfg.provider != "pharos":
+            raise ValueError(f"no thinking mode for the provider {cfg.provider!r}")
+        return PharosThinkingClient(cfg)
     if cfg.provider == "groq":
         return GroqClient(cfg)
     if cfg.provider == "openai":

@@ -71,17 +71,18 @@ class GameEngine:
 
     def build_agents(self, client, run_id: int = 0, agent_clients: dict | None = None) -> list[Agent]:
         """`agent_clients` maps the agents of a mixed population
-        (cfg.agent_models) to the client of their model; every other agent
+        (cfg.agent_models) to the client of their model, and the agents that
+        think (cfg.thinking_agents) to the thinking client; every other agent
         uses `client`. The runner always passes it, and then it must name
-        exactly the agents of cfg.agent_models. None, the default, is for the
-        tools that only rebuild prompts (verify_prompts, replay), which no
-        model answers."""
+        exactly those agents. None, the default, is for the tools that only
+        rebuild prompts (verify_prompts, replay), which no model answers."""
         agents: list[Agent] = []
         if agent_clients is not None:
             expected = {int(i) for i in (getattr(self.cfg, "agent_models", None) or {})}
+            expected |= set(getattr(self.cfg, "thinking_agents", None) or [])
             if set(agent_clients) != expected:
                 raise ValueError(f"agent clients {sorted(agent_clients)} do not match "
-                                 f"cfg.agent_models {sorted(expected)}")
+                                 f"cfg.agent_models and cfg.thinking_agents {sorted(expected)}")
         agent_clients = agent_clients or {}
         source = getattr(self.cfg, "source_agent", None)
         silent = getattr(self.cfg, "silent_topology", False)

@@ -32,6 +32,7 @@ import time
 import zipfile
 from collections import Counter
 
+from config import THINKING_MAX_TOKENS
 from games import ACTION_LABEL_SCHEMES
 
 
@@ -134,7 +135,9 @@ def plan(model: str, session: str, topology: str, n_runs: int,
          silent_topology: bool = False,
          first_run: int = 1,
          provider: str = "local",
-         agent_models: dict[int, str] | None = None) -> dict:
+         agent_models: dict[int, str] | None = None,
+         thinking_agents: list[int] | None = None,
+         thinking_max_tokens: int = THINKING_MAX_TOKENS) -> dict:
     if session not in SESSION_SCENARIOS:
         raise SystemExit(f"Unknown session {session!r}; choose from {sorted(SESSION_SCENARIOS)}")
     if max_new_tokens is None:
@@ -199,6 +202,9 @@ def plan(model: str, session: str, topology: str, n_runs: int,
     if agent_models:
         from run_all_scenarios import hetero_tag
         result_dir = f"{result_dir}_{hetero_tag(agent_models)}"
+    if thinking_agents:
+        from run_all_scenarios import thinking_tag
+        result_dir = f"{result_dir}_{thinking_tag(thinking_agents, n_agents)}"
     if expected_runs(scenarios, n_runs, len(games), conditions) == 0:
         raise SystemExit(f"{scenarios} have no {conditions} arm -- nothing would run.")
     zip_name = f"{short}_{topology}_session{session}"
@@ -222,6 +228,8 @@ def plan(model: str, session: str, topology: str, n_runs: int,
         zip_name += "_silent"
     if agent_models:
         zip_name += f"_{hetero_tag(agent_models)}"
+    if thinking_agents:
+        zip_name += f"_{thinking_tag(thinking_agents, n_agents)}"
     # A block of runs (one session of a cell split over several) is named by
     # its runs, so the downloads of two sessions never share a name. The
     # result tree is the same: the run files are numbered and do not collide.
@@ -242,6 +250,8 @@ def plan(model: str, session: str, topology: str, n_runs: int,
         "first_run": first_run,
         "provider": provider,
         "agent_models": agent_models,
+        "thinking_agents": thinking_agents,
+        "thinking_max_tokens": thinking_max_tokens,
         "max_new_tokens": max_new_tokens,
         "out_dir_base": out_dir_base, "result_dir": result_dir,
         "expected_runs": expected_runs(scenarios, n_runs, len(games), conditions),
@@ -287,6 +297,10 @@ def build_cmd(p: dict, zip_mirror: str | None) -> list[str]:
         cmd += ["--first-run", str(p["first_run"])]
     for a, mid in sorted((p.get("agent_models") or {}).items()):
         cmd += ["--agent-model", f"{a}={mid}"]
+    if p.get("thinking_agents"):
+        every = len(p["thinking_agents"]) == p.get("n_agents", 4)
+        cmd += ["--thinking-agents", *(["all"] if every else [str(a) for a in p["thinking_agents"]]),
+                "--thinking-max-tokens", str(p["thinking_max_tokens"])]
     cmd += ["--scenarios", *p["scenarios"]]
     return cmd
 
@@ -428,11 +442,19 @@ def main() -> int:
                     help="Serve this agent another model than --model; repeat for more "
                          "agents (docs/hetero_star_plan.md). API providers only. "
                          "Own tree and zip (suffix _a<ids>-<model>).")
+    ap.add_argument("--thinking-agents", nargs="+", default=None, metavar="all|AGENT",
+                    help="Turn the model's thinking mode on for these agents, or for "
+                         "'all' (docs/thinking_plan.md). Provider pharos only. Own tree "
+                         "and zip (suffix _thinkall or _think<ids>).")
+    ap.add_argument("--thinking-max-tokens", type=int, default=THINKING_MAX_TOKENS,
+                    help="Output cap of a call that thinks, thinking included; the other "
+                         "calls keep --max-new-tokens.")
     ap.add_argument("--dry-run", action="store_true",
                     help="Print the plan and the command, run nothing.")
     args = ap.parse_args()
-    from run_all_scenarios import parse_agent_models
+    from run_all_scenarios import parse_agent_models, parse_thinking_agents
     agent_models = parse_agent_models(args.agent_model, args.n_agents, args.model, args.provider)
+    thinking = parse_thinking_agents(args.thinking_agents, args.n_agents, args.provider, agent_models)
 
     if (args.topology != "star" and not args.topology_aware_comm_prompt
             and not args.silent_topology):
@@ -449,7 +471,8 @@ def main() -> int:
              hide_own=args.hide_own_message, action_labels=args.action_labels,
              n_agents=args.n_agents, source_pools=args.source_pools,
              silent_topology=args.silent_topology, first_run=args.first_run,
-             provider=args.provider, agent_models=agent_models)
+             provider=args.provider, agent_models=agent_models,
+             thinking_agents=thinking, thinking_max_tokens=args.thinking_max_tokens)
     cmd = build_cmd(p, args.zip_mirror)
 
     print("=" * 70)
@@ -484,6 +507,9 @@ def main() -> int:
     if p.get("agent_models"):
         print(f"MODELS       : " + ", ".join(f"agent {a} -> {m}" for a, m in sorted(p["agent_models"].items()))
               + f"; every other agent -> {p['model']} -> {p['result_dir']}")
+    if p.get("thinking_agents"):
+        print(f"THINKING     : on for agents {p['thinking_agents']} (cap {p['thinking_max_tokens']}), "
+              f"off for the rest -> {p['result_dir']}")
     if p.get("action_labels", "standard") != "standard":
         names = " / ".join(ACTION_LABEL_SCHEMES[p["action_labels"]])
         print(f"LABELS       : {p['action_labels']} -- the agents read {names} for the "

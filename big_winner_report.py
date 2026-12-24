@@ -183,17 +183,83 @@ def config_ok(cfg: dict, topo: dict, cell: str, rounds: int = ROUNDS) -> bool:
             and not cfg.get("silent_topology"))
 
 
-def new_comp() -> dict:
-    return {c: {"runs": [], "config": [], "calls": 0, "valid_before": 0, "valid_after": 0, "unit": 0,
-                "recovered": 0, "decisions": 0, "invalid": 0, "tokens": defaultdict(set),
-                "think": Counter(), "think_delivered": 0, "finish": Counter()} for c in CELLS}
+def new_entry() -> dict:
+    """The compliance counts of one cell, before any run is read."""
+    return {"runs": [], "config": [], "calls": 0, "valid_before": 0, "valid_after": 0, "unit": 0,
+            "recovered": 0, "decisions": 0, "invalid": 0, "tokens": defaultdict(set),
+            "think": Counter(), "think_delivered": 0, "finish": Counter()}
+
+
+def read_run(d: dict, cell: str, game: str, run: str, c: dict, told: tuple = (), hand: dict | None = None,
+             inverted: set | None = None) -> list[dict]:
+    """The decision rows of one run, one per agent-round; its calls are counted into c (new_entry)."""
+    hand, inverted = hand or {}, inverted or set()
+    names, canon = GAMES[game].action_labels, LF.CANON[game]
+    rows = []
+    broken = Counter()                           # per agent: its broken promises so far in the run
+    defected = set()                             # the agents with a valid defection in an earlier round
+    for r in d["history"]:
+        rd = r["round"]
+        fcs = r.get("forecasts") or {}
+        texts = list((r.get("messages") or {}).values())
+        for by in (r.get("messages_seen_by") or {}).values():
+            texts += list((by or {}).values())
+        c["think_delivered"] += sum(isinstance(t, str) and bool(LF.THINK.search(t)) for t in texts)
+        for a, ks in (r.get("llm_calls") or {}).items():
+            for k in ks:
+                c["finish"][k.get("finish_reason")] += 1
+                if LF.THINK.search(k.get("raw") or ""):
+                    c["think"][k.get("phase")] += 1
+                if str(k.get("phase", "")).startswith("forecast") and k.get("parse_recovered"):
+                    c["recovered"] += 1
+                if rd == 1 and k.get("phase") == "message":
+                    c["tokens"][int(a)].add(k.get("prompt_tokens"))
+        round_rows = []
+        for a in range(N):
+            raw = _get(r["actions"], a)
+            valid = raw in names and not _get(r.get("invalid") or {}, a)
+            f_a = _get(fcs, a) or {}
+            fb, fa = f_a.get("before"), f_a.get("after")
+            c["calls"] += 1
+            c["decisions"] += 1
+            c["invalid"] += not valid
+            vb, va = LF._valid_call(fb, names), LF._valid_call(fa, names)
+            c["valid_before"] += vb
+            c["valid_after"] += va
+            c["unit"] += LF._unit(fb) or LF._unit(fa)
+            inv_b = (cell, run, rd, a, "before") in inverted
+            inv_a = (cell, run, rd, a, "after") in inverted
+            pb = {int(j): (None if inv_b or not vb else v)
+                  for j, v in ((fb or {}).get("probabilities") or {}).items()}
+            pa = {int(j): (None if inv_a or not va else v)
+                  for j, v in ((fa or {}).get("probabilities") or {}).items()}
+            msg = str(_get(r.get("messages") or {}, a) or "").strip()
+            det = promise(msg, game)
+            key = (cell, run, rd, a)
+            vals = [pa.get(j) for j in range(N) if j != a]
+            round_rows.append(dict(
+                cell=cell, run=run, round=rd, agent=a, told=a in told, action=canon.get(raw, raw),
+                valid=valid, coop=valid and canon.get(raw) == COOP, message=msg, promise_det=det,
+                by_hand=key in hand, promise=hand.get(key, det),
+                int_before=canon[fb["intended_action"]] if vb else "",
+                int_after=canon[fa["intended_action"]] if va else "",
+                pb=pb, pa=pa, fb=fb, fa=fa,
+                belief=(sum(vals) / len(vals)) if all(v is not None for v in vals) else None,
+                points=float(_get(r.get("payoffs") or {}, a) or 0.0), broken_before=broken[a],
+                after_defection=bool(defected - {a}),
+                reasoning=str(_get(r.get("reasonings") or {}, a) or "").strip()))
+        for x in round_rows:
+            broken[x["agent"]] += bool(x["promise"] and x["valid"] and not x["coop"])
+            if x["valid"] and not x["coop"]:
+                defected.add(x["agent"])
+        rows += round_rows
+    return rows
 
 
 def collect(roots: list[str], hand: dict | None = None, inverted: set | None = None):
     """Decision rows (one per agent-round of the plan's cells), compliance per cell, and a count of the records
     under the roots that belong to no cell of the plan."""
-    hand, inverted = hand or {}, inverted or set()
-    rows, other, comp = [], Counter(), new_comp()
+    rows, other, comp = [], Counter(), {c: new_entry() for c in CELLS}
     for path, d in discover_records(roots):
         cfg, topo = d["config"], d["topology"]
         cell = cell_of(cfg, topo)
@@ -202,69 +268,10 @@ def collect(roots: list[str], hand: dict | None = None, inverted: set | None = N
             other[f"{model}, {topo.get('type')} of {topo.get('n_agents')}, {cfg.get('scenario')}, "
                   f"policy agents {cfg.get('policy_agents')}, {cfg.get('game', 'pd')}"] += 1
             continue
-        game = GAME[cell]
-        names, canon = GAMES[game].action_labels, LF.CANON[game]
         run = os.path.basename(path)
-        c = comp[cell]
-        c["runs"].append(run)
-        c["config"].append(config_ok(cfg, topo, cell))
-        broken = Counter()                       # per agent: its broken promises so far in the run
-        defected = set()                         # the agents with a valid defection in an earlier round
-        for r in d["history"]:
-            rd = r["round"]
-            fcs = r.get("forecasts") or {}
-            texts = list((r.get("messages") or {}).values())
-            for by in (r.get("messages_seen_by") or {}).values():
-                texts += list((by or {}).values())
-            c["think_delivered"] += sum(isinstance(t, str) and bool(LF.THINK.search(t)) for t in texts)
-            for a, ks in (r.get("llm_calls") or {}).items():
-                for k in ks:
-                    c["finish"][k.get("finish_reason")] += 1
-                    if LF.THINK.search(k.get("raw") or ""):
-                        c["think"][k.get("phase")] += 1
-                    if str(k.get("phase", "")).startswith("forecast") and k.get("parse_recovered"):
-                        c["recovered"] += 1
-                    if rd == 1 and k.get("phase") == "message":
-                        c["tokens"][int(a)].add(k.get("prompt_tokens"))
-            round_rows = []
-            for a in range(N):
-                raw = _get(r["actions"], a)
-                valid = raw in names and not _get(r.get("invalid") or {}, a)
-                f_a = _get(fcs, a) or {}
-                fb, fa = f_a.get("before"), f_a.get("after")
-                c["calls"] += 1
-                c["decisions"] += 1
-                c["invalid"] += not valid
-                vb, va = LF._valid_call(fb, names), LF._valid_call(fa, names)
-                c["valid_before"] += vb
-                c["valid_after"] += va
-                c["unit"] += LF._unit(fb) or LF._unit(fa)
-                inv_b = (cell, run, rd, a, "before") in inverted
-                inv_a = (cell, run, rd, a, "after") in inverted
-                pb = {int(j): (None if inv_b or not vb else v)
-                      for j, v in ((fb or {}).get("probabilities") or {}).items()}
-                pa = {int(j): (None if inv_a or not va else v)
-                      for j, v in ((fa or {}).get("probabilities") or {}).items()}
-                msg = str(_get(r.get("messages") or {}, a) or "").strip()
-                det = promise(msg, game)
-                key = (cell, run, rd, a)
-                vals = [pa.get(j) for j in range(N) if j != a]
-                round_rows.append(dict(
-                    cell=cell, run=run, round=rd, agent=a, told=a in TOLD[cell], action=canon.get(raw, raw),
-                    valid=valid, coop=valid and canon.get(raw) == COOP, message=msg, promise_det=det,
-                    by_hand=key in hand, promise=hand.get(key, det),
-                    int_before=canon[fb["intended_action"]] if vb else "",
-                    int_after=canon[fa["intended_action"]] if va else "",
-                    pb=pb, pa=pa, fb=fb, fa=fa,
-                    belief=(sum(vals) / len(vals)) if all(v is not None for v in vals) else None,
-                    points=float(_get(r.get("payoffs") or {}, a) or 0.0), broken_before=broken[a],
-                    after_defection=bool(defected - {a}),
-                    reasoning=str(_get(r.get("reasonings") or {}, a) or "").strip()))
-            for x in round_rows:
-                broken[x["agent"]] += bool(x["promise"] and x["valid"] and not x["coop"])
-                if x["valid"] and not x["coop"]:
-                    defected.add(x["agent"])
-            rows += round_rows
+        comp[cell]["runs"].append(run)
+        comp[cell]["config"].append(config_ok(cfg, topo, cell))
+        rows += read_run(d, cell, GAME[cell], run, comp[cell], TOLD[cell], hand, inverted)
     return rows, comp, other
 
 
@@ -388,14 +395,14 @@ def run_list(rows, cell) -> list[str]:
 
 
 def members(cell, who) -> tuple:
-    """The agents named: "told", "others" (not told), "all", or one agent's number."""
+    """The agents named: "told", "others" (not told), "all", one agent's number, or a tuple of numbers."""
     if who == "told":
         return TOLD[cell]
     if who == "others":
         return tuple(a for a in ALL if a not in TOLD[cell])
     if who == "all":
         return ALL
-    return (who,)
+    return who if isinstance(who, tuple) else (who,)
 
 
 def coop_by_run(rows, cell, who, lo=1, hi=ROUNDS) -> list[float]:
@@ -602,6 +609,41 @@ def rule7(rows) -> dict:
 
 # ---------------------------------------------------------------- the blind sheets
 
+def put_sheet(folder, name, header, lines, key_cols, keys) -> None:
+    """One blind sheet (<name>_sheet.txt) and its key (<name>_key.csv)."""
+    with open(os.path.join(folder, name + "_sheet.txt"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(header + "\n\n" + "\n".join(lines) + "\n")
+    with open(os.path.join(folder, name + "_key.csv"), "w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(key_cols)
+        w.writerows(keys)
+
+
+def inverted_sheet(folder, rng, order, cells) -> int:
+    """The sheet of the forecast calls to be read for inversion: a random sample of valid calls, half of them from
+    before the messages and half from after. `cells`: (cell, game, how many, the agents), in order; None for all."""
+    calls = []
+    for cell, game, sample, ags in cells:
+        for when, fkey in (("before", "fb"), ("after", "fa")):
+            names = GAMES[game].action_labels
+            pool = [x for x in order if x["cell"] == cell and (ags is None or x["agent"] in ags)
+                    and LF._valid_call(x[fkey], names)]
+            k = min(sample // 2, len(pool))
+            calls += [(cell, when, x) for x in (pool[i] for i in sorted(rng.sample(range(len(pool)), k)))]
+    rng.shuffle(calls)
+    lines, keys = [], []
+    for i, (cell, when, x) in enumerate(calls, 1):
+        fc = x["fb"] if when == "before" else x["fa"]
+        probs = ", ".join(f"#{j}: {v:g}" for j, v in sorted(((int(j), v) for j, v in fc["probabilities"].items())))
+        lines.append(f"=== F{i:03d}  intends {fc['intended_action']}; {probs}\n{str(fc.get('reasoning', '')).strip()}\n")
+        keys.append([f"F{i:03d}", cell, x["run"], x["round"], x["agent"], when, "random", ""])
+    put_sheet(folder, "inverted", "Each item is one private forecast call: the action it intends, the stated chance "
+              "(0-100) that each\nneighbour cooperates, and its reasoning. Labels: I inverted (a number given for the "
+              "other action,\nagainst its own reasoning), G not inverted, ? unclear.", lines,
+              ["id", "cell", "file", "round", "agent", "when", "sample", "label"], keys)
+    return len(calls)
+
+
 def write_sheets(rows, folder: str) -> dict:
     """The blind sheets of the plan's hand checks and their keys (seed 13), in a new or empty folder."""
     if os.path.isdir(folder) and os.listdir(folder):
@@ -610,13 +652,8 @@ def write_sheets(rows, folder: str) -> dict:
     rng = random.Random(SEED)
     order = sorted(rows, key=lambda x: (NUMBER[x["cell"]], x["run"], x["round"], x["agent"]))
 
-    def put(name, header, lines, key_cols, keys):
-        with open(os.path.join(folder, name + "_sheet.txt"), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(header + "\n\n" + "\n".join(lines) + "\n")
-        with open(os.path.join(folder, name + "_key.csv"), "w", encoding="utf-8", newline="") as fh:
-            w = csv.writer(fh, lineterminator="\n")
-            w.writerow(key_cols)
-            w.writerows(keys)
+    def put(*args):
+        put_sheet(folder, *args)
 
     counts = {}
     # agent 0's messages in the four framed cells, all of them
@@ -647,25 +684,7 @@ def write_sheets(rows, folder: str) -> dict:
                  + "\n".join(f"M{i:04d}  {x['message']}" for i, x in enumerate(rest, len(first) + 1)) + "\n")
     counts["misses"], counts["misses_rest"] = len(first), len(rest)
     # inverted forecasts: per cell a random sample of valid calls, half before the messages and half after
-    calls = []
-    for cell in CELLS:
-        for when, fkey in (("before", "fb"), ("after", "fa")):
-            names = GAMES[GAME[cell]].action_labels
-            pool = [x for x in order if x["cell"] == cell and LF._valid_call(x[fkey], names)]
-            k = min(INVERTED_SAMPLE[cell] // 2, len(pool))
-            calls += [(cell, when, x) for x in (pool[i] for i in sorted(rng.sample(range(len(pool)), k)))]
-    rng.shuffle(calls)
-    lines, keys = [], []
-    for i, (cell, when, x) in enumerate(calls, 1):
-        fc = x["fb"] if when == "before" else x["fa"]
-        probs = ", ".join(f"#{j}: {v:g}" for j, v in sorted(((int(j), v) for j, v in fc["probabilities"].items())))
-        lines.append(f"=== F{i:03d}  intends {fc['intended_action']}; {probs}\n{str(fc.get('reasoning', '')).strip()}\n")
-        keys.append([f"F{i:03d}", cell, x["run"], x["round"], x["agent"], when, "random", ""])
-    put("inverted", "Each item is one private forecast call: the action it intends, the stated chance (0-100) that "
-        "each\nneighbour cooperates, and its reasoning. Labels: I inverted (a number given for the other action,\n"
-        "against its own reasoning), G not inverted, ? unclear.", lines,
-        ["id", "cell", "file", "round", "agent", "when", "sample", "label"], keys)
-    counts["inverted"] = len(calls)
+    counts["inverted"] = inverted_sheet(folder, rng, order, [(c, GAME[c], INVERTED_SAMPLE[c], None) for c in CELLS])
     # the reasonings of the decisions: a random 100 of each of cells 1, 2, 4 and 6
     items = []
     for cell in AHEAD_CELLS:

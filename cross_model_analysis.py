@@ -117,9 +117,17 @@ def is_cheaptalk_record(d: dict) -> bool:
     )
 
 
-def discover_records(roots: list[str]):
-    """Walk roots, yield (path, json_data) for every cheap-talk-bench result."""
+def discover_records(roots: list[str], thinking: bool = False):
+    """Walk roots, yield (path, json_data) for every cheap-talk-bench result.
+
+    A run in which some agent's thinking mode was on (config
+    `thinking_agents`, docs/thinking_plan.md) follows another protocol than
+    every other run and carries the same scenario names. Such runs are left
+    out, with a note, unless `thinking` asks for them; then they come beside
+    the others. thinking_report.py is their reader.
+    """
     seen_paths = set()
+    n_thinking = 0
     for root in roots:
         if not os.path.exists(root):
             print(f"  [warn] root not found: {root}")
@@ -136,7 +144,12 @@ def discover_records(roots: list[str]):
                 continue
             if not is_cheaptalk_record(data):
                 continue
+            if data["config"].get("thinking_agents") and not thinking:
+                n_thinking += 1
+                continue
             yield path, data
+    if n_thinking:
+        print(f"  [note] {n_thinking} run(s) with thinking on left out: thinking_report.py reads them")
 
 
 # ---------- Main analysis ----------

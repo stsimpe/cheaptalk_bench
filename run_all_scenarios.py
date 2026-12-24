@@ -20,7 +20,7 @@ import time
 from dataclasses import replace
 from datetime import datetime
 
-from config import ExperimentConfig, ModelConfig, DEFAULT_MODELS
+from config import DEFAULT_MODELS, ExperimentConfig, ModelConfig, THINKING_MAX_TOKENS
 from engine import make_engine
 from games import ACTION_LABEL_SCHEMES
 from llm_client import make_client, preflight_probe, TokenBudgetExceeded
@@ -205,6 +205,14 @@ def parse_args() -> argparse.Namespace:
                         "puts that model in a star's hub (docs/hetero_star_plan.md). "
                         "Every other setting is shared, and no prompt names a "
                         "model. API providers only. Own tree (suffix _a<ids>-<model>).")
+    p.add_argument("--thinking-agents", nargs="+", default=None, metavar="all|AGENT",
+                   help="Turn the model's thinking mode on for these agents' calls, or "
+                        "for 'all' (docs/thinking_plan.md). The prompts do not change, "
+                        "and the thinking is recorded and shown to no one. Provider "
+                        "pharos only. Own tree (suffix _thinkall or _think<ids>).")
+    p.add_argument("--thinking-max-tokens", type=int, default=THINKING_MAX_TOKENS,
+                   help="Output cap of a call that thinks, thinking included. The "
+                        "other calls keep --max-new-tokens.")
     p.add_argument("--zip-after-each", action="store_true", default=True,
                    help="Write a per-scenario zip after each scenario finishes.")
     p.add_argument("--zip-mirror", default=None,
@@ -255,17 +263,60 @@ def hetero_tag(agent_models: dict[int, str]) -> str:
                     for mid, ids in by_model.items())
 
 
+def parse_thinking_agents(spec: list[str] | None, n_agents: int, provider: str,
+                          agent_models: dict[int, str] | None = None) -> list[int] | None:
+    """--thinking-agents: ['all'] or agent ids, as a sorted list of ids.
+
+    None when the option is not given: no agent thinks, as in every earlier
+    run. Refused: a provider with no thinking client, an id outside the
+    network or given twice, and a mixed population, which no plan combines
+    with thinking.
+    """
+    if not spec:
+        return None
+    if provider != "pharos":
+        raise SystemExit("--thinking-agents needs --provider pharos: no other client here "
+                         "has a thinking mode.")
+    if agent_models:
+        raise SystemExit("--thinking-agents does not go with --agent-model: no plan mixes "
+                         "models and thinking.")
+    if spec == ["all"]:
+        return list(range(n_agents))
+    if not all(s.isdigit() and int(s) < n_agents for s in spec) or len({int(s) for s in spec}) != len(spec):
+        raise SystemExit(f"--thinking-agents {' '.join(spec)}: write 'all', or ids of the "
+                         f"{n_agents} agents (0-{n_agents - 1}), each once.")
+    return sorted(int(s) for s in spec)
+
+
+def thinking_tag(thinking_agents: list[int], n_agents: int) -> str:
+    """The tree and zip suffix of a run in which some agents think."""
+    if len(thinking_agents) == n_agents:
+        return "thinkall"
+    return "think" + "".join(str(a) for a in thinking_agents)
+
+
 def conditions_tag(conditions: list[str]) -> str:
     """Directory/zip suffix for a run restricted to some arms, e.g. 'nocomm'."""
     return "_".join(c.replace("_", "") for c in sorted(conditions))
 
 
 def write_progress(progress_path: str, payload: dict) -> None:
-    """Atomic-ish JSON write. Survives kill mid-write better than open+write."""
+    """Atomic-ish JSON write. Survives kill mid-write better than open+write.
+
+    Windows refuses the rename while another program (an antivirus, the
+    indexer) reads the old file, which takes a moment: a few tries wait it
+    out."""
     tmp = progress_path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(payload, f, indent=2)
-    os.replace(tmp, progress_path)
+    for wait in (0.1, 0.5, 2.0, None):
+        try:
+            os.replace(tmp, progress_path)
+            return
+        except PermissionError:
+            if wait is None:
+                raise
+            time.sleep(wait)
 
 
 def zip_scenario(scenario_dir: str, zip_path: str, mirror: str | None) -> None:
@@ -337,6 +388,10 @@ def main():
     agent_models = parse_agent_models(args.agent_model, args.n_agents, model_id, args.provider)
     if agent_models:
         args.out_dir_base = f"{args.out_dir_base}_{hetero_tag(agent_models)}"
+    # Thinking is another protocol than every run without it: its own tree.
+    thinking = parse_thinking_agents(args.thinking_agents, args.n_agents, args.provider, agent_models)
+    if thinking:
+        args.out_dir_base = f"{args.out_dir_base}_{thinking_tag(thinking, args.n_agents)}"
 
     if args.request_delay is not None:
         request_delay = args.request_delay
@@ -404,6 +459,8 @@ def main():
     if agent_models:
         print(f"=== Agent models: {', '.join(f'agent {a}: {m}' for a, m in sorted(agent_models.items()))}"
               f"; every other agent: {model_id} ===")
+    if thinking:
+        print(f"=== Thinking on: agents {thinking}, cap {args.thinking_max_tokens} ===")
     print(f"=== Scenarios: {[s[0] for s in selected]} ===")
     print(f"=== Per scenario: {n_runs} runs x {n_rounds} rounds, games={args.games} ===")
     print(f"=== Output: {args.out_dir_base} ===")
@@ -432,6 +489,14 @@ def main():
                 by_model[mid] = make_client(replace(model_cfg, model_id=mid))
                 by_model[mid].record_served_model = True
             agent_clients[a] = by_model[mid]
+    # The agents that think: the same model and settings, with the thinking
+    # mode on and their own output cap. When every agent thinks, no call goes
+    # through the plain client, and the token counts are the thinking one's.
+    if thinking:
+        think_client = make_client(replace(model_cfg, max_tokens=args.thinking_max_tokens), thinking=True)
+        agent_clients = {a: think_client for a in thinking}
+        if len(thinking) == args.n_agents:
+            client = think_client
     print(f"=== Model loaded in {time.time()-t0:.1f}s ===\n")
 
     if not args.no_probe:
@@ -487,6 +552,8 @@ def main():
                     silent_topology=args.silent_topology,
                     forecast_probe=sc_label in PROBE_SCENARIOS,
                     agent_models=agent_models,
+                    thinking_agents=thinking,
+                    thinking_max_tokens=args.thinking_max_tokens if thinking else 0,
                     scenario=sc_label,
                     action_retries=args.action_retries,
                     out_dir=sc_out_dir,
