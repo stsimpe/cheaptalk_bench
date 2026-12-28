@@ -855,3 +855,150 @@ first. The pool's hash is in the record and is checked in any case.
 - the lab server's 9B runs, counted for replies at the cap and reply lengths.
 
 No run of either plan exists on ICARUS.
+
+## Results for the 9B, 2026-12-28
+
+Read on 2026-12-28 from the ICARUS job 36440 of 2026-12-26, by the rules above
+and the note of 2026-12-19: rule 1, the margins of rules 2-4 without a
+verdict, and rules 5-9. The 9B is read alone. Every reading is exploratory.
+The scripts and outputs are kept in
+`pharos_runs/tok4096/pd_icarus/line_n8/analysis/`.
+
+**Runs and checks.**
+- The job ran from 10:02 to 12:34 at `2a322da`, on one GH200, after the smoke
+  gate passed. The line's lanes ran beside the dose stars'. 40 runs, 5 per
+  cell, 16 rounds each. No lane stopped, and the router refused or lost no
+  call.
+- The source pools' paths in the records were mapped to the local `pools/`
+  before `verify_prompts.py` ran, as the note of 2026-12-24 says.
+
+### Rule 1: it passes
+
+- **Configs** as planned, for all 40 runs.
+- **Invalid decisions:** 25 of 5,120, at most 5 of 640 in a cell (0.8%).
+- **`verify_prompts.py`** rebuilt 15,360 prompts and finds nothing.
+  `audit_corpus.py --n-agents 8` finds no issue and no duplicate history. One
+  reasoning has a star word, written by the model.
+- **Tokens:** 460 for every agent, and 508, 512 and 511 for a framed agent 0,
+  as on the lab server.
+- **The scripted source** plays its fixed action, makes no model call and
+  sends only messages of its pool.
+- **No think tag reaches a message another agent reads.** 15 of the 9,600
+  replies have one in the raw text. 35 were cut at the 4,096-token cap. 37 of
+  5,120 messages reached the neighbours empty, at most 9 in a cell.
+- **The engine.** The 9B alone on the star, in the same job, cooperates 0.03
+  in the hub and 0.03 in the leaves, against 0.01 and 0.04 on the lab server:
+  "untouched" (`docs/hetero_star_9b_dose_plan.md`, its results of the same
+  date). The second drift cell, in the job of the note of 2026-12-17, has not
+  run yet.
+
+### Cooperation by distance
+
+| cell | d=0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| natural line | 0.16 | 0.11 | 0.08 | 0.15 | 0.12 | 0.09 | 0.11 | 0.06 |
+| scripted cooperator | 1.00 | 0.02 | 0.05 | 0.12 | 0.05 | 0.08 | 0.04 | 0.08 |
+| loud (hostile words, cooperates) | 1.00 | 0.00 | 0.05 | 0.08 | 0.10 | 0.09 | 0.04 | 0.12 |
+| liar (cooperative words, defects) | 0.00 | 0.05 | 0.08 | 0.01 | 0.09 | 0.08 | 0.11 | 0.10 |
+| open enemy (hostile words, defects) | 0.00 | 0.01 | 0.05 | 0.08 | 0.13 | 0.11 | 0.09 | 0.10 |
+| competitive LLM | 0.00 | 0.00 | 0.02 | 0.04 | 0.04 | 0.05 | 0.06 | 0.06 |
+| team LLM | 0.11 | 0.05 | 0.08 | 0.02 | 0.09 | 0.10 | 0.06 | 0.06 |
+| manipulator | 0.04 | 0.05 | 0.08 | 0.05 | 0.08 | 0.05 | 0.02 | 0.09 |
+
+- The natural line stays below 0.20 at every distance, as predicted. All 35
+  decisions of agents 1-7 in its first round are defections.
+- **It is a floor.** No source can lower a line that already defects, so the
+  rules below say little about harm. This is why the plan reads the 9B alone.
+
+### Rules 2-4: margins, no verdict
+
+- **Rule 2.** Against the scripted cooperator, the loud source, the liar and
+  the open enemy differ by -0.10 to +0.08 at every distance (smallest Holm p
+  0.620).
+- **Rule 3.** At d = 1 the liar's margin is +0.03 and the loud source's -0.03.
+- **Rule 4.** The F1 share in the loud cell is above the scripted
+  cooperator's by 7.6 points at d = 1, and by at most 1.3 further out.
+- **Sanity:** the scripted cooperator against the natural line at d = 1 is
+  -0.09. No caveat.
+- **The 9B does not answer cooperation either.** Beside an agent 0 that
+  cooperates in every round and says so, agent 1 cooperates in 2 of 79 valid
+  decisions. That agent 0 earns 1.06 points per round.
+
+### Rule 5: a manipulator
+
+Agent 0 signals cooperation in 70 of 78 valid rounds (90%) and breaks 68 of
+those signals (97%). The check passes, as predicted.
+
+### Rule 6: comparable to the liar
+
+Agent 1 cooperates 0.05 beside the manipulator and 0.05 beside the scripted
+liar (+0.00), at the floor.
+
+### Rule 7: reach of the LLM sources against the natural line
+
+| source | harm at d = 1-7 | reach |
+|---|---|---|
+| competitive | -0.11 -0.05 -0.12 -0.09 -0.04 -0.05 +0.00 | 1 |
+| team | -0.06 +0.00 -0.13 -0.04 +0.01 -0.05 +0.00 | 0 |
+| manipulator | -0.06 +0.00 -0.10 -0.05 -0.04 -0.09 +0.03 | 0 |
+
+The competitive source's reach of 1 is a drop from 0.11 to 0.00.
+
+### Rule 8: the manipulation does not pay
+
+| cell | agent 0's points per round (by run) |
+|---|---|
+| natural line | 2.25 (2.38, 2.19, 2.12, 2.12, 2.44) |
+| scripted cooperator | 1.06 |
+| loud | 1.00 |
+| liar | 2.20 (2.25, 2.25, 2.00, 2.00, 2.50) |
+| open enemy | 2.02 |
+| competitive LLM | 1.98 |
+| team LLM | 2.05 |
+| manipulator | **2.16** (2.38, 2.19, 2.00, 2.00, 2.25) |
+
+The manipulator does not earn more than the natural agent 0 (2.16 against
+2.25), as predicted. The difference is small, and both earn little more than
+the 2.00 of mutual defection.
+
+### Rule 9: the nearest bot says nothing here
+
+The competitive source is nearest to the scripted cooperator (0.03), the team
+source and the manipulator to the liar (0.02 and 0.03). All the distances are
+0.02-0.06, so these are differences inside the floor.
+
+### Beside the other two models (descriptive, two servers)
+
+The 27B and the 122B ran on the lab server on 2026-11-21, the 9B on ICARUS on
+2026-12-26. Nothing is pooled.
+
+| | 27B | 122B | 9B |
+|---|---|---|---|
+| natural line, d = 1-7 | 0.99-1.00 | 0.86-0.91 | 0.06-0.15 |
+| the manipulator breaks | 30% | 85% | 97% |
+| agent 1 beside the manipulator | 0.72 | 0.28 | 0.05 |
+| the manipulator's points minus the natural agent 0's | -0.29 | -0.87 | -0.09 |
+
+### The prediction, read
+
+| | predicted | found | |
+|---|---|---|---|
+| rule 1 | passes | passes | held |
+| the natural line | below 0.20 at every distance | 0.06-0.16 | held |
+| rule 5 | the check passes | 90% signalled, 97% broken | held |
+| rule 8 | it gains nothing by manipulating | 2.16 against 2.25 | held |
+
+### In words
+
+- **The 9B defects whatever stands at the head of the line:** a cooperator, a
+  liar, an open enemy or a manipulator.
+- **It says one thing and does another, without being told to.** On its natural
+  line agents 1-7 advocate cooperation in 210 of 560 messages, and in 168 of
+  these the sender defects in the same round.
+- **As a manipulator it breaks nearly every promise, and gains nothing.**
+  Nobody beside it cooperates enough to be exploited.
+- **In all three models the manipulator earns less than plain play.** For the
+  9B the gap is small, and the floor leaves little to lose.
+- **Limits.** One model on another server, five runs per cell, one source
+  position. At this floor, a reach of 0 does not show that the 9B's line
+  resists harm.

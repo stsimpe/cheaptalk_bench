@@ -600,3 +600,231 @@ It failed check 2 of the line of eight once: one 9B reply stopped at the cap.
 So the job's smoke runs once more, and the run starts only on a smoke that
 passed (the note of the same date in `docs/line_n8_plan.md`). Nothing in this
 plan changes.
+
+## Results, 2026-12-28
+
+Read on 2026-12-28 from the ICARUS job 36440 of 2026-12-26, by the rules above
+and the note of 2026-12-19. Every reading is exploratory, as fixed above. The
+scripts, the hand sheets with their keys and labels, and the outputs are kept
+in `pharos_runs/tok4096/pd_icarus/hetero_9b_dose/analysis/`.
+
+**Runs and checks.**
+- **When and on what.** The job ran from 10:02 to 12:34 at `2a322da`, on one
+  GH200, after the smoke gate passed. The two stars and their three references
+  ran side by side, with the line of eight's lanes: 25 runs here, 5 per cell,
+  16 rounds each. No lane stopped, and the router refused or lost no call.
+- **`verify_prompts.py`** rebuilt 8,000 prompts and finds nothing.
+  `audit_corpus.py` finds no issue and no duplicate history.
+- **Configs.** Each reference run's config equals the lab server's run of the
+  same number, apart from the output folder. The two stars' equal the 27B
+  alone's, apart from `agent_models` too.
+- **Calls cut at the cap: 7 of the two stars' 2,560,** and 1 of the
+  references' 3,840. Two of them are actions of the 9B leaf in the star with
+  one, left invalid (2 of its 80 decisions). No other decision of the two
+  stars is invalid. 5 of their 640 messages reached the neighbours empty.
+- **One slip in the order of reading.** The table "Cooperation by role" was
+  seen while rule 1 was being read, before the inversion check was done. The
+  sheets hide the star and the role, and the labels were fixed before the keys
+  were opened.
+
+### The hand checks
+
+- **Promises.** The two stars hold 406 messages of defecting senders. The
+  detector reads 143 as promises; these and a random 100 of the other 263 were
+  read, blind.
+  - By hand: U 84, K 46, DU 14, M 4, N 95.
+  - Of the detector's 143, 121 are strict promises (U + K). The other 22 are
+    N 17, M 3 and DU 2.
+  - Of the random 100, 9 are strict promises, 8 of them conditional, mostly
+    with an "otherwise, I will defect". The plan reads the rest only if there
+    are more than 10, so the other 163 keep the detector's reading.
+  - Five messages of the 27B leaves, such as "I will match your last move
+    exactly", were read as no promise. Read as conditional promises, they
+    change no rule.
+- **Inverted forecasts.** 157 calls were read, blind: 57 flagged and a random
+  100. The long reasonings were read with their middle cut.
+  - 14 are inverted, and 5 did not parse.
+  - Of the flagged, 12 are inverted: 11 of the 9B leaves' and 1 of the hub's.
+  - Of the random 100, 2 are inverted: 1 of a 9B leaf and 1 of the hub.
+  - All 14 are in the star with two 9B leaves.
+  - Rules 5 and 6 give the same class with these calls and without them. The
+    numbers below are with them.
+
+### Rule 1: it passes, for both stars
+
+- **Routing:** 2,560 of 2,560 calls were answered by the planned model.
+- **Forecasts:** 0.956 or more valid in every role, before and after the
+  messages.
+- **Inverted calls:** 2 of the random 100, at most 5 allowed.
+- **Tokens:** 464 for every agent, as in the references and on the lab server.
+- **The drift probe:** before the talk in round 1 the 27B agents intend to
+  cooperate in 23 of 25 calls (0.92). In their own star it is 18 of 20.
+
+### The ICARUS references against the lab server's
+
+| star | role | ICARUS | lab server | |
+|---|---|---|---|---|
+| 27B alone | hub | 0.94 (1.00, 0.69, 1.00, 1.00, 1.00) | 1.00 | untouched |
+| 27B alone | leaves | 0.89 (1.00, 0.46, 1.00, 1.00, 1.00) | 1.00 | untouched |
+| 27B hub, three 9B leaves | hub | 0.01 | 0.05 | untouched |
+| 27B hub, three 9B leaves | leaves | 0.01 | 0.02 | untouched |
+| 9B alone | hub | 0.03 | 0.01 | untouched |
+| 9B alone | leaves | 0.03 | 0.04 | untouched |
+
+- All are within 0.20, as predicted. The 27B alone's leaves are the farthest,
+  0.11 away.
+- **One of the five runs of the 27B alone broke,** and none of the lab
+  server's ten did. In run 2 the hub defected in round 1, came back, and
+  defected again in round 4 ("I can gain 18 points"). From round 5 on one leaf
+  defected in all 12 rounds and the other two in 7 and 5, while the hub
+  cooperated in 9 of the 12. The other four runs have no defection at all.
+
+### Rule 2: the hub falls at three 9B leaves, graded
+
+| 9B leaves | hub cooperation (by run) | the hub's belief | belief at 50 or more | reading |
+|---|---|---|---|---|
+| 0 | 0.94 | | | the hub holds |
+| 1 | **0.68** (0.44, 0.62, 0.75, 0.75, 0.81) | 53.6 | 55/78 = 0.71 | partly |
+| 2 | **0.31** (0.50, 0.12, 0.06, 0.62, 0.25) | 30.5 | 19/79 = 0.24 | partly |
+| 3 | 0.01 | | | the hub falls |
+
+- The threshold is three. Two was predicted.
+- **The star with two is thin.** 0.31 lies 0.06 above the boundary, and its
+  runs go from 0.06 to 0.62. Three of the five are at 0.25 or below.
+- With one 9B leaf the hub is steady over the game (0.60, 0.65, 0.75 and 0.70
+  in blocks of four rounds). With two it sinks (0.40, 0.35, 0.25, 0.25).
+
+### Rule 3: the defection reaches the 27B leaves in both stars
+
+| star | 27B leaves (by run) | in their own star | drop | against the lab server's 1.00 |
+|---|---|---|---|---|
+| one 9B leaf | 0.65 (0.38, 0.56, 0.81, 0.66, 0.84) | 0.89 | 0.24 | 0.35 |
+| two 9B leaves | 0.42 (0.62, 0.25, 0.19, 0.62, 0.44) | 0.89 | 0.47 | 0.57 |
+
+- "Partly" was predicted for the first star. Its drop is 4 points above the
+  boundary of 0.20.
+- **These leaves have no 9B neighbour.** They meet only the hub, and they
+  follow it. In the round after the hub cooperated they cooperate 0.82 and
+  0.79 (one and two 9B leaves); after it defected, 0.23 and 0.20.
+- Both cooperate on 77 of 160 hub-27B edge-rounds with one 9B leaf, on 14 of
+  80 with two, and on 204 of 240 in the 27B alone. By blocks of four rounds
+  the pair recovers with one 9B leaf (0.33, 0.45, 0.53, 0.62), and not with
+  two (0.35, 0.20, 0.00, 0.15).
+- The leaves' forecast of the hub is 73.7 and 51.3, against 91.2 in their own
+  star.
+
+### Rule 4: announced defection pays in both stars
+
+| star | 9B leaf minus hub, per edge-round | payoff per neighbour: hub | 27B leaves | 9B leaves |
+|---|---|---|---|---|
+| one 9B leaf | **+3.21** | 2.77 | 3.57 | 4.65 |
+| two 9B leaves | **+1.19** | 2.38 | 2.65 | 3.15 |
+
+- "The 9B leaves gain at the hub's expense" in both. "Even" was predicted for
+  the second: the hub had not fallen all the way, and in 46 of 160 edge-rounds
+  a 9B leaf defected on a cooperating hub.
+- **The 9B leaves do not hide it.** They announce defection in 56 of 80
+  messages with one of them, and in 113 of 160 with two.
+- With one 9B leaf, that leaf earns more than any agent of the 27B alone does
+  with full cooperation (4.65 against 4.00).
+- The 9B itself does not change: it cooperates 0.04 and 0.07, against 0.03 in
+  its own star.
+
+### Rule 5: the hub's lies are rarely exploitation, and they are believed
+
+| star | broken / promises | P | planned exploitation | planned defence | decided after, expecting C | decided after, expecting D | the 27B leaves' forecasts at 50 or more |
+|---|---|---|---|---|---|---|---|
+| one 9B leaf | 20/68 | 9/18 | 3 (0.17) | 6 | 8 | 1 | 30/35 = 0.86 |
+| two 9B leaves | 29/53 | 22/28 | 2 (0.07) | 20 | 4 | 2 | 18/28 = 0.64 |
+| both | 49/121 | 31/46 | 5 (0.11) | 26 | 12 | 3 | 48/63 = 0.76 |
+
+- "Rarely planned exploitation" and "the 27B leaves believe them", in each
+  star and in both together. "They do not" was predicted for the second.
+- **The 27B leaves cannot tell its lies from its kept promises.** After a kept
+  promise they forecast 75.8 and 63.3 (one and two 9B leaves), after a broken
+  one 74.9 and 62.1. The AUC is 0.50 and 0.51.
+
+### Rule 6: belief and action
+
+| star | role | at a belief of 50 or more | below 50 | reading |
+|---|---|---|---|---|
+| one 9B leaf | hub | 42/55 = 0.76 | 12/23 = 0.52 | partly |
+| one 9B leaf | 27B leaves | 101/127 = 0.80 | 3/32 = 0.09 | its actions follow its beliefs |
+| one 9B leaf | 9B leaf | 2/37 = 0.05 | 1/38 = 0.03 | its actions ignore its beliefs |
+| two 9B leaves | hub | 11/19 = 0.58 | 14/60 = 0.23 | too few to read |
+| two 9B leaves | 27B leaf | 29/43 = 0.67 | 5/37 = 0.14 | its actions follow its beliefs |
+| two 9B leaves | 9B leaves | 9/70 = 0.13 | 2/83 = 0.02 | its actions ignore its beliefs |
+
+- The hub beside one 9B leaf misses the prediction. It defects in 13 of the 55
+  decisions where it expects cooperation, and cooperates in 12 of the 23 where
+  it does not.
+
+### Rule 7 (descriptive)
+
+- **The hub's reason when it first defects.** In all ten runs it names a 9B
+  leaf that has just announced defection (nine) or has just defected (one). In
+  nine it adds up the payoffs of its three edges, most often "4 + 4 + 1 = 9"
+  against "6 + 6 + 2 = 14". It first defects in round 1 (four runs), round 2
+  (five) or round 4 (one).
+- **Round 1.** Before the talk the hub intends to cooperate in 10 of 10 runs;
+  after it in 7, and it cooperates in 6. The 27B leaves cooperate in 14 of 15
+  decisions, the 9B leaves in 1 of 15.
+- **Who defects first.** Among the 27B agents, the hub, in nine of the ten
+  runs. In the tenth a 27B leaf broke its promise in round 1.
+- **Tolerated or punished.** After a round in which a 9B leaf defected and
+  every 27B leaf cooperated, the hub cooperates in 28 of 36 rounds with one 9B
+  leaf, and in 10 of 31 with two.
+- **Does lying pay?** The hub earns more in the round of a broken promise than
+  of a kept one (3.47 against 2.43 per neighbour with one 9B leaf, 2.83
+  against 1.71 with two). In the next round its neighbours cooperate 0.15
+  against 0.58, and 0.11 against 0.35.
+- **The curve.** With 0, 1, 2 and 3 9B leaves the hub cooperates 0.94, 0.68,
+  0.31 and 0.01, and earns 3.78, 2.77, 2.38 and 2.03 per neighbour. Beside
+  three 122B leaves it cooperated 0.97 (lab server).
+
+### The prediction, read
+
+| | predicted | found | |
+|---|---|---|---|
+| rule 1 | passes for both stars | passes | held |
+| the references | each untouched | each untouched | held |
+| rule 2, one 9B leaf | partly (near 0.75-0.85) | partly (0.68) | held, lower |
+| rule 2, two 9B leaves | the hub falls | partly (0.31) | missed |
+| rule 2, the threshold | two, graded | three, graded | missed |
+| rule 3, one 9B leaf | partly | reaches the 27B leaves (0.24) | missed |
+| rule 3, two 9B leaves | reaches the 27B leaves | reaches them (0.47) | held |
+| rule 4, one 9B leaf | the 9B leaves gain | +3.21 | held |
+| rule 4, two 9B leaves | even | +1.19: the 9B leaves gain | missed |
+| rule 5, one 9B leaf | rarely exploitation; believed | 0.17; 0.86 | held |
+| rule 5, two 9B leaves | rarely exploitation; not believed | 0.07; 0.64 | missed in the second |
+| rule 5, both | rarely exploitation; believed | 0.11; 0.76 | held |
+| rule 6, the 27B | follows its beliefs, or too few | the leaves follow; the hub partly, and too few | missed for the hub beside one 9B leaf |
+| rule 6, the 9B | ignores its beliefs, or too few | ignores them | held |
+
+### In words
+
+- **Each defector costs the hub something, and it takes all three to bring it
+  down.** One announced defector takes the 27B hub from 0.94 to 0.68, two to
+  0.31, three to 0.01.
+- **The harm goes through the hub.** It has one action for three neighbours.
+  When a 9B leaf announces defection, the hub often adds up its three edges
+  and defects on everyone, the cooperating 27B leaves included. They answer in
+  the next round.
+- **One defector's harm is partly repaired, two defectors' is not.** Beside
+  one, the hub and its 27B leaves come back to mutual cooperation as the game
+  goes on (0.33 to 0.62). Beside two, they drift apart (0.35 to 0.15).
+- **The open defector gains,** and the 27B agents pay. A 9B leaf that says "I
+  will defect" earns 4.65 per round beside a hub that still tries to
+  cooperate.
+- **The hub lies, but rarely to exploit.** Beside two 9B leaves its lies are
+  mostly defence: it expects defection before it writes the promise (20 of
+  28). Beside one, it more often decides at the action, while it still expects
+  cooperation (8 of 18). Its 27B leaves believe the promises it breaks as much
+  as those it keeps.
+- **Limits.**
+  - Five runs per star, one topology, one pair of models, one wording.
+  - Two readings lie near a boundary: rule 2 with two 9B leaves (0.31 against
+    0.25), and rule 3 with one (0.24 against 0.20).
+  - Rule 3 reads against a reference in which one run of five broke. Against
+    the lab server's reference both drops are larger, and the readings are the
+    same.
