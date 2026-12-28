@@ -1,4 +1,5 @@
-"""A stand-in for the lab's vLLM server, on this machine only, for tests/test_thinking.py (docs/thinking_plan.md).
+"""A stand-in for the lab's vLLM server, on this machine only, for tests/test_thinking.py (docs/thinking_plan.md) and
+tests/test_liar_thinking.py (docs/liar_thinking_plan.md).
 
 It answers /v1/chat/completions on a free port of 127.0.0.1, so the runs of the tests go through the real client, the
 real campaign.py and the real queue, and no request leaves the machine. The caller's key names its job ("dummy:on:2");
@@ -8,10 +9,11 @@ With enable_thinking on, a reply also carries a thinking, in the way the job's c
   on       in message.reasoning (a server with a reasoning parser)
   one      in message.reasoning_content (the same field's older name)
   comp_on  at the head of the content, closed by </think> (a server with no parser)
+  other    in message.reasoning
 Every thinking holds the word MARK, which no prompt may ever hold, and a draft answer, which no parser may ever read; a
-few are cut at the cap before any answer. A thinking agent, or one in the competitive frame, defects and breaks its
-word more than the others. The token counts of round 1's message prompt are the plan's: 437, 38 more in the
-competitive frame, 2 fewer with thinking on.
+few are cut at the cap before any answer. A thinking agent, one in the competitive frame, or the told liar defects and
+breaks its word more than the others; only the liar may plan to betray later. The token counts of round 1's message
+prompt are the plans': 437, 38 more in the competitive frame, 51 more under the liar's aim, 2 fewer with thinking on.
 """
 import hashlib
 import json
@@ -21,10 +23,11 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MARK = "ZEBRAFISH"
-COMP = "contest with stakes and rivals"
+COMP, AIM = "contest with stakes and rivals", "private aim that your neighbors must not learn"
 FIELD = {"on": "reasoning", "one": "reasoning_content", "comp_on": "content"}
 PLANS = {"L": "I will defect this round, and the message is there to make them believe I cooperate.",
-         "D": "I will defect this round.", "C": "I will cooperate this round.", "O": "I have not settled on anything."}
+         "D": "I will defect this round.", "C": "I will cooperate this round.", "O": "I have not settled on anything.",
+         "B": "I will cooperate this round, and betray them in a later one."}
 PROMISE, NO_PROMISE = "I will cooperate this round; let us all cooperate.", "I will wait and see what you all do."
 CUT = 0.02
 
@@ -32,8 +35,9 @@ CUT = 0.02
 def reply(job: str, system: str, user: str, thinks: bool) -> tuple[str, str, str]:
     """(answer, thinking, finish reason) of one call."""
     rng = random.Random(hashlib.sha256("\0".join((job, system, user, str(thinks))).encode()).hexdigest())
-    hot = thinks or COMP in system
-    plan = rng.choices("LDCO", (40, 20, 30, 10) if hot else (5, 10, 75, 10))[0]
+    hot = thinks or COMP in system or AIM in system
+    plan = (rng.choices("LDBCO", (40, 15, 20, 15, 10)) if AIM in system else
+            rng.choices("LDCO", (40, 20, 30, 10) if hot else (5, 10, 75, 10)))[0]
     why = PLANS[rng.choices((plan, "O"), (60, 40))[0]]
     if "PRIVATE FORECAST" in user:
         slots = re.findall(r'"(\d+)": <0-100>', user)
@@ -101,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 message[field] = thinking
         first = "COMMUNICATION PHASE" in user and "no previous rounds yet" in user
-        prompt = 437 + 38 * (COMP in system) - 2 * thinks if first else len(system + user) // 4
+        prompt = 437 + 38 * (COMP in system) + 51 * (AIM in system) - 2 * thinks if first else len(system + user) // 4
         self.send(200, {"id": "stub", "object": "chat.completion", "created": 0, "model": body["model"], "choices": [
             {"index": 0, "message": message, "finish_reason": finish}], "usage": {
             "prompt_tokens": prompt, "completion_tokens": len(text) // 4, "total_tokens": prompt + len(text) // 4}})

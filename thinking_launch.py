@@ -110,15 +110,15 @@ def state(job, root: str = ROOT) -> str:
     return "done" if whole else f"holds a run that is not whole: {os.path.basename(held[0])}"
 
 
-def lock(repo: str = HERE) -> tuple[bool, str]:
+def lock(repo: str = HERE, plan: str = PLAN) -> tuple[bool, str]:
     """(allowed, why): the last commit to change the plan (the plan itself or a dated note) must be an ancestor of
     HEAD and of origin/main, and the working tree must be clean."""
     def git(*a):
         return subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)
     head = git("rev-parse", "HEAD").stdout.strip()
-    commit = git("log", "-1", "--format=%H", "--", PLAN).stdout.strip()
+    commit = git("log", "-1", "--format=%H", "--", plan).stdout.strip()
     if not head or not commit:
-        return False, f"{PLAN} is in no commit of HEAD: commit and push the plan before any run"
+        return False, f"{plan} is in no commit of HEAD: commit and push the plan before any run"
     for ref in ("HEAD", "origin/main"):
         if git("merge-base", "--is-ancestor", commit, ref).returncode != 0:
             return False, (f"the plan's last commit {commit[:7]} is not an ancestor of {ref} "
@@ -158,9 +158,9 @@ def queue_seconds(seconds: list[float], workers: int) -> float:
 
 # ---------------------------------------------------------------- the queue
 
-def start(job, root: str = ROOT):
+def start(job, root: str = ROOT, make=None):
     """The job's campaign.py, its output in the logs folder, where every attempt keeps a log of its own. Returns
-    (process, log file, log path)."""
+    (process, log file, log path). `make`: the job's arguments, when they are not this plan's (`command`)."""
     logs = os.path.join(root, "logs")
     os.makedirs(logs, exist_ok=True)
     base = os.path.join(logs, name_of(job).replace(" ", "_"))
@@ -170,8 +170,8 @@ def start(job, root: str = ROOT):
         path = f"{base}_try{k}.log"
     fh = open(path, "w", encoding="utf-8")
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-    p = subprocess.Popen([sys.executable] + command(job, root), cwd=HERE, stdout=fh, stderr=subprocess.STDOUT,
-                         stdin=subprocess.DEVNULL, env=env)
+    p = subprocess.Popen([sys.executable] + (make or command)(job, root), cwd=HERE, stdout=fh,
+                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
     return p, fh, path
 
 
@@ -185,9 +185,10 @@ def stop(p) -> None:
         p.wait()
 
 
-def work(todo: list[tuple], workers: int, root: str = ROOT, expect: dict | None = None, poll: float = 1.0) -> list[str]:
-    """Play the jobs in order, at most `workers` at a time. `expect`: seconds per cell, for the time to go. Returns
-    what went wrong; the jobs it never started are simply left for the next call."""
+def work(todo: list[tuple], workers: int, root: str = ROOT, expect: dict | None = None, poll: float = 1.0,
+         begin=None) -> list[str]:
+    """Play the jobs in order, at most `workers` at a time. `expect`: seconds per cell, for the time to go; `begin`:
+    another plan's `start`. Returns what went wrong; the jobs it never started are simply left for the next call."""
     say = lambda t: print(f"[{time.strftime('%H:%M')}] {t}", flush=True)
     waiting, running, problems, in_a_row, done = list(todo), {}, [], 0, 0
     expect = dict(expect or {})
@@ -195,7 +196,7 @@ def work(todo: list[tuple], workers: int, root: str = ROOT, expect: dict | None 
         while waiting or running:
             while waiting and len(running) < workers and in_a_row < STOP_AFTER:
                 job = waiting.pop(0)
-                running[job] = (*start(job, root), time.time())
+                running[job] = (*(begin or start)(job, root), time.time())
                 say(f"start  {name_of(job)}")
             if not running:
                 break

@@ -1,16 +1,18 @@
-"""Play the sixteen-round runs of one cell of the thinking plan in one process, with a stand-in server of its own
-(tests/stub_thinking_server.py): nothing leaves the machine.
+"""Play the sixteen-round runs of one cell of the thinking plan, or of another launcher's plan, in one process, with a
+stand-in server of its own (tests/stub_thinking_server.py): nothing leaves the machine.
 
-The launcher plays a run per process, and starting one costs more than the run itself here; test_thinking.py makes most
-of its fixtures this way, a process per cell side by side, and the rest through the launcher's own queue. The command
-of each run is campaign.py's for the launcher's job, so the folders are the launcher's.
+The launcher plays a run per process, and starting one costs more than the run itself here; test_thinking.py and
+test_liar_thinking.py make most of their fixtures this way, a process per cell side by side, and the rest through the
+launcher's own queue. The command of each run is campaign.py's for the launcher's job, so the folders are the
+launcher's.
 
 Its last line of output is a JSON object on the requests the server saw: how many, what they should not have held
 ("problems"), how many had another temperature or cap than the plan's ("odd"), and the prompts of the calls made before
 any message of round 1 ("first").
 
-python -B -X utf8 tests/stub_thinking_runs.py <root> <cell folder> <first run> <last run>
+python -B -X utf8 tests/stub_thinking_runs.py <root> <cell folder> <first run> <last run> [<launcher module>]
 """
+import importlib
 import json
 import os
 import sys
@@ -25,7 +27,7 @@ os.environ.update(PHAROS_BASE_URL=SERVER.url, PHAROS_API_KEY="dummy", NO_PROXY="
 os.chdir(ROOT)                                                  # a cut answer's parse error is logged here
 import campaign  # noqa: E402
 import run_all_scenarios  # noqa: E402
-import thinking_launch as L  # noqa: E402
+L = importlib.import_module(sys.argv[5] if len(sys.argv) > 5 else "thinking_launch")
 
 for k in range(FIRST, LAST + 1):
     os.environ["PHAROS_API_KEY"] = f"dummy:{CELL}:{k}"          # the server draws the run's answers from it
