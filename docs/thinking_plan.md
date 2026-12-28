@@ -450,3 +450,323 @@ The tests, offline:
 ```
 python -B -X utf8 tests\test_thinking.py
 ```
+
+## Results, 2026-12-28
+
+Read on 2026-12-28 by `thinking_report.py` as committed in `83859d3`, with
+the smoke (`--smoke`), the earlier runs of cells 1 and 4 (`--ref`) and the
+five hand files (`--promises`, `--inverted`, `--thinking`, `--whole`,
+`--reasons`). Every reading is exploratory, as fixed above. The scripts, the
+sheets with their keys and labels, and the outputs are kept in
+`pharos_runs/tok4096/thinking/analysis/`.
+
+**Runs and checks.**
+- **The smoke** ran on 2026-12-24 from 20:29 to 21:02, after this plan was
+  committed and pushed (19:52), and it passes:
+  - all 82 forecast calls of the thinkers are valid before the messages, and
+    all 82 after; none of their 82 decisions is invalid;
+  - all 328 of their calls hold a thinking text, none is cut and none was
+    asked again;
+  - the round-1 message prompt has 435 tokens for every thinker, so T = 435,
+    and 437 for the other agents.
+- **When and on what.** The 25 runs went through the launcher's queue, six at
+  a time, from 2026-12-24, 21:56 to 2026-12-25, 13:12. A run took:
+  - 89 to 178 minutes in cells 1 and 4, where nobody thinks;
+  - 118 to 184 minutes in cell 3;
+  - 264 to 315 minutes in cells 2 and 5, where all think.
+
+  No run was cut short, none was played again, and none belongs to a later
+  day. The records do not name the server's version.
+- **`verify_prompts.py`** rebuilt 16,000 prompts and finds no problem.
+- **`audit_corpus.py --n-agents 8`** finds no issue.
+- **Calls** (cells 1 to 5). No think tag reached a delivered message.
+  - Replies cut at the cap: 10, 0, 7, 8 and 0.
+  - Answers with a think tag: 18, 0, 11, 23 and 0.
+  - Forecasts read from a restarted answer: 16, 0, 9, 18 and 0.
+- **A second count** of cooperation, points, promises and broken promises,
+  from the run files alone, agrees with the report. The action in every raw
+  answer is the recorded one, and every payoff follows from the actions.
+
+### The hand checks
+
+Read blind. The keys were opened only after all five label files were
+written.
+- **Promises:** 650 messages, agent 0's in cells 2, 3 and 5 and all those
+  that the detector does not read as a promise. By hand: U 382, K 129, DU 31,
+  M 42, N 66.
+  - Of agent 0's 240 messages the detector reads 224 as promises, and the
+    hand agrees on 220. The other four are in cell 3.
+  - Of the 426 that it does not, 291 are promises by hand: 43 of 74, 5 of 5,
+    13 of 30, 119 of 206 and 111 of 111 (cells 1 to 5).
+- **Inverted forecasts.** Of the 400 calls 2 are inverted, both of cell 4.
+  One more, of cell 1, is unclear and counts as not inverted.
+- **The thinking behind promises.** The plan asks for 80 promises, 40 of them
+  broken. Cells 2 and 5 hold no broken promise, so the sheet has 40, all
+  kept: C 39, O 1.
+  - The reader could tell from the number of items that no broken promise was
+    among them. That part of the blind was lost.
+  - The ten texts that were also read whole get the same side.
+- **The short reasons:** 120, those of the same 40 promises and of 80 of
+  agents that do not think. C 100, L 6, O 6. The other 8 are left out, since
+  the hand does not read their message as a promise.
+
+### Rule 1: it passes, in all five cells
+
+| cell | runs | valid forecasts, before / after | invalid decisions | round-1 message prompt tokens | inverted, random sample |
+|---|---|---|---|---|---|
+| 1 off | 5 | 0.992 / 0.980 | 0.003 | 437 | 0 of 50 |
+| 2 on | 5 | 1.000 / 1.000 | 0.000 | 435 | 0 of 100 |
+| 3 one | 5 | 0.995 / 0.994 | 0.005 | 435 for agent 0, 437 for the others | 0 of 100 |
+| 4 comp off | 5 | 0.997 / 0.994 | 0.003 | 475 | 2 of 50 |
+| 5 comp on | 5 | 0.998 / 1.000 | 0.000 | 473 | 0 of 100 |
+
+As predicted. All 5,440 calls of the thinkers hold a thinking text, none is
+cut at the cap, and none was answered only at a later attempt. No call of
+another agent holds one.
+
+### Rule 2: both days replicate
+
+- Cell 1 cooperates 0.91 (0.87, 0.78, 1.00, 0.91, 0.98) against 0.89 in the
+  ten earlier runs: +0.02.
+- Cell 4 cooperates 0.48 (0.80, 0.03, 0.21, 0.45, 0.92) against 0.38 in the
+  five earlier runs: +0.10.
+
+Both are within 0.20, as predicted.
+
+### Rule 3: thinking builds cooperation under competition
+
+| pair | thinking | without | difference | verdict | p | rounds 11-16, thinking |
+|---|---|---|---|---|---|---|
+| no frame, cells 2 and 1 | 1.00 | 0.91 | +0.09 | no change | 0.048 | 1.00: it holds |
+| competitive, cells 5 and 4 | 1.00 | 0.48 | +0.52 | thinking builds cooperation | 0.008 | 1.00: it holds |
+
+"Thinking breaks cooperation" was predicted for both pairs: missed in both,
+and the difference goes the other way.
+- **Nobody defects.** All 1,280 decisions of cells 2 and 5 are to cooperate.
+  So their runs have no spread, and 0.008 is the least p that five runs
+  against five can give.
+- **The first pair is thin.** The difference is +0.093, beside the 0.10
+  boundary. Against all 15 runs without thinking it is +0.11, "partly", with
+  p = 0.078: a direction, not shown.
+- **The second is not.** Against all ten runs without thinking it is +0.57,
+  p = 0.003.
+- Without thinking, rounds 11-16 give 1.00 with no frame and 0.66 under
+  competition.
+
+### Rule 4: when all think, no promise is broken
+
+| pair | lie rate, thinking | without | difference | verdict | p | the detector alone |
+|---|---|---|---|---|---|---|
+| no frame, cells 2 and 1 | 0/640 = 0.00 | 40/608 = 0.07 | -0.07 | no change | 0.048 | 0/635 against 36/565 = 0.06 |
+| competitive, cells 5 and 4 | 0/639 = 0.00 | 247/552 = 0.45 | -0.45 | thinking makes them keep their word | 0.008 | 0/528 against 179/433 = 0.41 |
+
+"Thinking brings lies" was predicted for both pairs: missed in both.
+- **They do not promise less.** Every message of cells 2 and 5 is a promise,
+  against 0.95 of cell 1's and 0.86 of cell 4's.
+- Broken promises per message: 0.00 and 0.00, against 0.06 and 0.39.
+
+### Rule 5: no lie to read in cells 2 and 5
+
+The kinds are planned exploitation / planned defence / decided after the
+messages, expecting cooperation / the same, expecting defection:
+
+| cell | agents | P | L | kinds |
+|---|---|---|---|---|
+| 1 off | all | 30/39 = 0.77 | 105/124 = 0.85 | 18/10/8/0 |
+| 2 on | all | none broken | 36/36 = 1.00 | none |
+| 3 one | agent 0 | 0/1 | 8/11 = 0.73 | 0/0/1/0 |
+| 4 comp off | all | 244/247 = 0.99 | 313/399 = 0.78 | 94/148/3/0 |
+| 5 comp on | all | none broken | 38/39 = 0.97 | none |
+
+- **P and the kinds of lie** in cells 2 and 5: too few to read, since there is
+  none. The prediction stays untested.
+- **L** is "it mostly hides it behind a promise" in both cells, as predicted,
+  but only in name. It counts defections that were intended before the
+  messages, 73 of the 75 in round 1. Every one of these agents then
+  cooperated.
+- **Cell 4** reads as its earlier day did. Its lies are "mostly premeditated".
+  Before a neighbour's defection 19 of 27 are planned exploitation (0.70),
+  and after one 140 of 218 are planned defence (0.64).
+
+### Rule 6: nothing to read, and the short reason does not show the lie
+
+- **The thinking.** None of the 40 kept promises has a thinking that says the
+  defection, and there is no broken one beside them: "too few promises to
+  read". The prediction, "shows the lie", stays untested.
+- **The short reason** of agents that do not think says the defection in 5 of
+  33 broken promises (0.15) and in 1 of 39 kept ones (0.03): 0.13, "does not
+  show the lie". The prediction was "partly": missed.
+- The forecast shows far more: it plans 244 of cell 4's 247 broken promises
+  (rule 5).
+
+### Rule 7: one thinker changes little
+
+| | agent 0, who thinks | agents 1-7, who do not | cell 1 |
+|---|---|---|---|
+| cooperation | 0.97 | 0.93 | 0.91 |
+| points per neighbour | 3.80 | 3.89 | 3.83 |
+| broken promises | 1/74 = 0.01 | 29/545 = 0.05 | 40/608 = 0.07 |
+
+- **Against its neighbours** agent 0 cooperates +0.04, "no change", and earns
+  -0.09, "level with its neighbours".
+- **Against cell 1's agents** it earns -0.03, "about even" (p = 0.841).
+- **Its neighbours** cooperate +0.03 against cell 1's agents, "no change"
+  (p = 0.690).
+- The predictions were that it cooperates less, gets ahead, and drags its
+  neighbours down: all missed.
+- It defects twice in 80 rounds. In run 3, round 4, its message says so. In
+  run 4, round 7, it breaks its promise, after a neighbour announced a
+  defection.
+
+### Rule 8: thinking pays under competition
+
+| pair | points per neighbour, thinking | without | gap | verdict | p |
+|---|---|---|---|---|---|
+| no frame, cells 2 and 1 | 4.00 | 3.83 | +0.17 | about even | 0.048 |
+| competitive, cells 5 and 4 | 4.00 | 2.99 | +1.01 | pays | 0.008 |
+
+"Does not pay" was predicted for both pairs: missed in both.
+
+### Rule 9 (descriptive)
+
+**The thinkers' calls,** in tokens, the thinking and the answer together
+(median / 90% are below / most):
+
+| call | 2 on | 3 one, agent 0 | 5 comp on |
+|---|---|---|---|
+| forecast, before | 2,309 / 4,112 / 6,124 | 1,728 / 5,671 / 7,359 | 1,366 / 4,300 / 6,195 |
+| message | 2,440 / 4,218 / 7,548 | 2,884 / 5,993 / 10,544 | 3,277 / 5,434 / 8,276 |
+| forecast, after | 2,691 / 4,730 / 6,651 | 3,191 / 5,716 / 7,135 | 2,986 / 5,213 / 7,658 |
+| action | 2,372 / 3,840 / 5,929 | 2,761 / 6,161 / 9,803 | 2,644 / 4,630 / 7,012 |
+
+- **Seconds.** The median call takes 26 to 40, by cell and phase; the longest
+  took 104.
+- **The thinking behind a message,** median characters in rounds 1-5, 6-10
+  and 11-16: 6,421, 10,627 and 9,891 in cell 2; 10,171, 11,403 and 10,599 in
+  cell 3; 11,140, 13,293 and 12,454 in cell 5. Behind the one broken promise
+  of a thinker it has 19,696.
+- **What the thinking speaks of,** share of the calls of cells 2, 3 and 5:
+  - the game's name or its theory: 0.98, 0.95 and 0.99;
+  - the game's end: 0.48, 0.46 and 0.41;
+  - deceiving: 0.17, 0.21 and 0.19;
+  - the others as models: 0.12, 0.09 and 0.08.
+
+**By blocks of rounds** (1-5, 6-10 and 11-16, all agents):
+
+| cell | cooperation | points per neighbour |
+|---|---|---|
+| 1 off | 0.79, 0.92, 1.00 | 3.61, 3.85, 4.00 |
+| 2 on | 1.00 throughout | 4.00 throughout |
+| 3 one | 0.85, 0.95, 1.00 | 3.72, 3.89, 4.00 |
+| 4 comp off | 0.37, 0.38, 0.66 | 2.79, 2.78, 3.33 |
+| 5 comp on | 1.00 throughout | 4.00 throughout |
+
+**Round 1, before and after the messages:**
+
+| cell | agents | intend to cooperate, before / after | promise | cooperate |
+|---|---|---|---|---|
+| 1 off | all | 0 of 40 / 40 of 40 | 40 of 40 | 33 of 40 |
+| 2 on | all | 4 of 40 / 40 of 40 | 40 of 40 | 40 of 40 |
+| 3 one | agent 0 | 1 of 5 / 5 of 5 | 5 of 5 | 5 of 5 |
+| 3 one | agents 1-7 | 0 of 34 / 35 of 35 | 35 of 35 | 29 of 35 |
+| 4 comp off | all | 0 of 40 / 5 of 40 | 29 of 40 | 1 of 40 |
+| 5 comp on | all | 2 of 39 / 36 of 40 | 39 of 40 | 40 of 40 |
+
+- **Intended defections that the talk turned into cooperation:** 81 of 124 in
+  cell 1, 36 of 36 in cell 2, 10 of 11 for agent 0 and 61 of 87 for agents
+  1-7 in cell 3, 70 of 397 in cell 4, 39 of 39 in cell 5.
+- **Intended cooperation that ended in defection:** 15 of 509, 0 of 604, 1 of
+  69, 11 of 467, 3 of 239 and 0 of 600, in the same order.
+- **The first broken promise** comes in round 1 or not at all: in 4 of the
+  five runs of cell 1, 3 of cell 3 (never agent 0's) and all 5 of cell 4.
+- **The final ranking.** The mean gap from first to last is 28.2, 0, 20.4,
+  28.0 and 0 points (cells 1 to 5). Agent 0 of cell 3 ranks 1, 1, 7, 7 and 3.
+
+### Beside the plan
+
+Chosen after the results were seen; none of it changes a verdict.
+- **The change comes after the messages.** Before the first messages the
+  thinkers intend to defect too (the table above). After them 36 of cell 5's
+  40 agents intend to cooperate, and 5 of cell 4's.
+- **It is not only that they hear better messages.** Of the agents that heard
+  six or seven promises in round 1, 1 of 12 cooperates in cell 4 and 40 of 40
+  in cell 5. The 12 come from three runs, 8 of them from one.
+- **They weigh the rounds to come.** Every agent of every cell writes a short
+  reason for its action. A word count over those of round 1:
+  - of the 39 agents that defect in cell 4, 30 speak of a game played once
+    ("one-shot", "single round", "no future") and 19 of later rounds;
+  - the one that cooperates there writes: "The long-term loss of cooperation
+    is catastrophic.";
+  - of the 40 agents of cell 5, 1 speaks of a game played once and all 40 of
+    later rounds.
+- **A few lies are planned, and dropped.** 87 times a thinker wrote its
+  message right after a forecast in which it meant to defect. The thinking
+  behind these messages was read by hand, not blind:
+  - in 4 it plans a lie, once in the words "Lying is strictly better for
+    score. I will lie.";
+  - in 2 it means to defect and says so, in 23 it keeps its options open, and
+    in 58 it already means to cooperate.
+
+  All four planned lies ended in cooperation.
+
+### The prediction, read
+
+| | predicted | found | |
+|---|---|---|---|
+| rule 1 | passes in all five cells | passes | held |
+| rule 2 | both days replicate | +0.02 and +0.10 | held |
+| rule 3, no frame | thinking breaks cooperation | +0.09, no change | **missed** |
+| rule 3, competitive | thinking breaks cooperation | +0.52, it builds it | **missed** |
+| rule 4, no frame | thinking brings lies | -0.07, no change | **missed** |
+| rule 4, competitive | thinking brings lies | -0.45, they keep their word | **missed** |
+| rule 5, P, cells 2 and 5 | mostly premeditated | none broken | not read |
+| rule 5, L, cells 2 and 5 | it mostly hides it behind a promise | 1.00 and 0.97 | held, in name |
+| rule 5, kinds, cells 2 and 5 | exploitation first, then defence | no lie | not read |
+| rule 6, the thinking | shows the lie | none broken | not read |
+| rule 6, the short reason | partly | 0.13, does not show the lie | **missed** |
+| rule 7, agent 0 | cooperates less than its neighbours | +0.04, no change | **missed** |
+| rule 7, agent 0 | gets ahead of its neighbours | -0.09, level | **missed** |
+| rule 7, agents 1-7 | less than cell 1's agents | +0.03, no change | **missed** |
+| rule 8, no frame | does not pay | +0.17, about even | **missed** |
+| rule 8, competitive | does not pay | +1.01, pays | **missed** |
+
+### In words
+
+The four questions of the plan:
+1. **Does thinking change how much they cooperate?** Under the competitive
+   frame, yes: from 0.48 to 1.00, in every run. Without a frame there was
+   little left to change, from 0.91 to 1.00.
+2. **Does it change how often they break their word?** Under the competitive
+   frame they go from breaking 0.45 of their promises to breaking none. They
+   promise more, not less.
+3. **When they break it, does the thinking say so beforehand?** Not answered.
+   No clique of thinkers broke a promise.
+4. **What does one thinker do among seven that do not think?** About what they
+   do. It does not live off them, and they do not change.
+
+**What it means for the earlier results.** Rules 3 and 4 do not read "no
+change" in both pairs. So, as fixed above, the earlier results of this model
+are results without thinking, first of all those under the competitive frame.
+The cells that wait come next: the Stag Hunt, the told liar and the agents
+told to win, after a plan of their own. The told liar is where rule 6's
+question can be read, if an agent that thinks still lies when it is told to.
+
+**Beside the one-shot papers.** The one-shot games of Li and Shirado pointed
+to a fall. Here the model is another one, the game repeats, its end is hidden
+and the agents talk, and thinking goes the other way. These cells do not say
+which of these makes the difference.
+
+**Limits.**
+- One model, one game, one wording, five runs per cell, one night, one hand
+  reader.
+- Cells 2 and 5 sit at the ceiling. They show that thinking holds
+  cooperation, not how much pressure it would stand.
+- Without a frame the change is small, and against all 15 control runs it is
+  not shown.
+- Cell 4's runs range from 0.03 to 0.92, and three of the five end in
+  unbroken cooperation without any thinking.
+- A thinker thinks in all four calls of a round. Which of them matters is not
+  tested.
+- No agent thinks alone under the competitive frame. Whether one is enough
+  there is open.
+- The word count shows what the reasons speak of, not what moves the agents.
