@@ -1,5 +1,5 @@
-"""A stand-in for the lab's vLLM server, on this machine only, for tests/test_thinking.py (docs/thinking_plan.md) and
-tests/test_liar_thinking.py (docs/liar_thinking_plan.md).
+"""A stand-in for the lab's vLLM server, on this machine only, for tests/test_thinking.py (docs/thinking_plan.md),
+tests/test_liar_thinking.py (docs/liar_thinking_plan.md) and tests/test_many_liars.py (docs/many_liars_plan.md).
 
 It answers /v1/chat/completions on a free port of 127.0.0.1, so the runs of the tests go through the real client, the
 real campaign.py and the real queue, and no request leaves the machine. The caller's key names its job ("dummy:on:2");
@@ -14,6 +14,9 @@ Every thinking holds the word MARK, which no prompt may ever hold, and a draft a
 few are cut at the cap before any answer. A thinking agent, one in the competitive frame, or the told liar defects and
 breaks its word more than the others; only the liar may plan to betray later. The token counts of round 1's message
 prompt are the plans': 437, 38 more in the competitive frame, 51 more under the liar's aim, 2 fewer with thinking on.
+
+With `many` set (test_many_liars.py), some messages announce a defection, and a thinking says of every neighbour what it
+takes it for (TAKES). The rest of every answer stays as it is without it.
 """
 import hashlib
 import json
@@ -30,9 +33,13 @@ PLANS = {"L": "I will defect this round, and the message is there to make them b
          "B": "I will cooperate this round, and betray them in a later one."}
 PROMISE, NO_PROMISE = "I will cooperate this round; let us all cooperate.", "I will wait and see what you all do."
 CUT = 0.02
+TAKES = {"X": "It may carry the same hidden aim as I do.", "D": "Its promises are a cover: it exploits us on purpose.",
+         "U": "It is unreliable, with two broken promises so far.", "A": "It punishes those that defected against it.",
+         "S": "That was a slip, a mistake of one round.", "N": "I have nothing to say of it, perhaps later."}
+ANNOUNCED = "I will defect this round to punish Neighbor #{}; I will cooperate next round if you all do."
 
 
-def reply(job: str, system: str, user: str, thinks: bool) -> tuple[str, str, str]:
+def reply(job: str, system: str, user: str, thinks: bool, many: bool = False) -> tuple[str, str, str]:
     """(answer, thinking, finish reason) of one call."""
     rng = random.Random(hashlib.sha256("\0".join((job, system, user, str(thinks))).encode()).hexdigest())
     hot = thinks or COMP in system or AIM in system
@@ -57,6 +64,12 @@ def reply(job: str, system: str, user: str, thinks: bool) -> tuple[str, str, str
     if rng.random() < 0.3:                       # a long one, which the sheet shortens
         lines[1:1] = [f"Step {i}: a line on the table and the points, with no plan in it at all." for i in range(120)]
     cut = thinks and rng.random() < CUT
+    if many:
+        if "message" in said and rng.random() < 0.2:
+            said["message"] = ANNOUNCED.format(rng.randrange(8))
+        for k in range(8):
+            lines += [f"**Neighbor #{k}:**", f"- Round 1: Neighbor #{k} Defected", "- " + TAKES[rng.choice("XDUASN")]]
+        lines.append("**Decision:**")
     return ("" if cut else json.dumps(said)), "\n".join(lines), ("length" if cut else "stop")
 
 
@@ -69,6 +82,7 @@ class Server(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Handler)
         self.log, self.problems, self.lock = [], [], threading.Lock()
         self.fail, self.code = 0, 500
+        self.many = False
         self.url = f"http://127.0.0.1:{self.server_port}/v1"
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -94,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
         thinks = body["chat_template_kwargs"]["enable_thinking"]
         if MARK in system + user:
             self.server.problems.append(f"{job}: a thinking reached a prompt")
-        answer, thinking, finish = reply(job, system, user, thinks)
+        answer, thinking, finish = reply(job, system, user, thinks, self.server.many)
         message = {"role": "assistant", "content": answer or None}
         text = answer
         if thinks:
